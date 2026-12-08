@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'data/form_catalogue_data.dart';
 import 'screens/welcome_accessibility_screen.dart';
 import 'services/accessibility_service.dart';
@@ -8,12 +9,15 @@ import 'services/storage_service.dart';
 export 'data/form_catalogue_data.dart';
 export 'models/form_catalogue_model.dart';
 export 'services/accessibility_service.dart';
+export 'services/appointment_service.dart';
+export 'services/external_link_service.dart';
 export 'services/bank_lookup_service.dart';
 export 'services/ocr_service.dart';
 export 'services/pdf_export_service.dart';
 export 'services/storage_service.dart';
 export 'services/voice_service.dart';
 export 'screens/accessibility_dialog.dart';
+export 'screens/appointments_screen.dart';
 export 'screens/assistant_chat_screen.dart';
 export 'screens/bank_branch_picker_dialog.dart';
 export 'screens/conversation_flow_screen.dart';
@@ -54,9 +58,8 @@ class FormSaathiApp extends StatelessWidget {
           builder: (context, child) {
             // Apply app-wide user configurable text scale factor
             return MediaQuery(
-              data: MediaQuery.of(context).copyWith(
-                textScaler: TextScaler.linear(a11y.textScale),
-              ),
+              data: MediaQuery.of(context)
+                  .copyWith(textScaler: TextScaler.linear(a11y.textScale)),
               child: child!,
             );
           },

@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 /// Representation of a Karnataka Bank branch record.
@@ -46,54 +47,97 @@ class BankLookupService {
           'assets/karnataka_bank_branches.json',
         );
         final records = jsonDecode(jsonString) as List<dynamic>;
-        _cachedBranches = records
+        final branches = records
             .whereType<Map<String, dynamic>>()
             .map(BankBranchOption.fromJson)
             .where(
               (branch) =>
-                  branch.bank.isNotEmpty &&
-                  branch.branch.isNotEmpty &&
-                  branch.ifsc.isNotEmpty,
+                  branch.bank.trim().isNotEmpty &&
+                  branch.branch.trim().isNotEmpty &&
+                  branch.ifsc.trim().isNotEmpty,
             )
+            // IFSC is the unique branch identifier; drop accidental duplicates.
+            .fold<Map<String, BankBranchOption>>({}, (unique, branch) {
+              unique.putIfAbsent(
+                branch.ifsc.trim().toUpperCase(),
+                () => branch,
+              );
+              return unique;
+            })
+            .values
             .toList();
-        return _cachedBranches!;
+        if (branches.isNotEmpty) {
+          _cachedBranches = branches;
+        } else {
+          _loadingFuture = null;
+        }
+        return branches;
       } catch (_) {
+        // Leave the cache empty so a later open can retry loading the asset.
+        _loadingFuture = null;
         return <BankBranchOption>[];
       }
     }();
   }
 
-  /// Searches and filters branches by search query, bank name, and district.
-  static List<BankBranchOption> filterBranches(
+  /// Searches bank, branch, city, district and IFSC with one query.
+  /// Every query word must match somewhere in the branch record, so users can
+  /// combine terms such as "Canara Mysuru" or "SBI Jayanagar".
+  static List<BankBranchOption> searchBranches(
     List<BankBranchOption> allBranches, {
-    String query = '',
-    String? selectedBank,
-    String? selectedDistrict,
+    required String query,
+    int limit = 150,
   }) {
-    final cleanQuery = query.trim().toLowerCase();
+    final words = _normalize(query)
+        .split(' ')
+        .where((word) => word.isNotEmpty)
+        .toList();
+    if (words.isEmpty) return const [];
 
-    return allBranches.where((branch) {
-      if (selectedBank != null &&
-          selectedBank.isNotEmpty &&
-          branch.bank != selectedBank) {
-        return false;
+    final ranked = <({BankBranchOption branch, int score})>[];
+    for (final branch in allBranches) {
+      final bank = _normalize(branch.bank);
+      final name = _normalize(branch.branch);
+      final city = _normalize(branch.city);
+      final district = _normalize(branch.district);
+      final ifsc = _normalize(branch.ifsc);
+      final fields = [bank, name, city, district, ifsc];
+      if (!words.every((word) => fields.any((field) => field.contains(word)))) {
+        continue;
       }
 
-      if (selectedDistrict != null &&
-          selectedDistrict.isNotEmpty &&
-          branch.district != selectedDistrict) {
-        return false;
+      var score = 10;
+      final fullQuery = words.join(' ');
+      if (bank.startsWith(fullQuery) || ifsc.startsWith(fullQuery)) {
+        score = 0;
+      } else if (name.startsWith(fullQuery)) {
+        score = 1;
+      } else if (bank.contains(fullQuery) || ifsc.contains(fullQuery)) {
+        score = 2;
+      } else if (name.contains(fullQuery)) {
+        score = 3;
+      } else if (city.contains(fullQuery) || district.contains(fullQuery)) {
+        score = 4;
+      } else if (words.any((word) => bank.startsWith(word))) {
+        score = 5;
       }
+      ranked.add((branch: branch, score: score));
+    }
 
-      if (cleanQuery.isEmpty) return true;
-
-      return branch.bank.toLowerCase().contains(cleanQuery) ||
-          branch.branch.toLowerCase().contains(cleanQuery) ||
-          branch.city.toLowerCase().contains(cleanQuery) ||
-          branch.district.toLowerCase().contains(cleanQuery) ||
-          branch.ifsc.toLowerCase().contains(cleanQuery);
-    }).toList();
+    ranked.sort((a, b) {
+      final byScore = a.score.compareTo(b.score);
+      if (byScore != 0) return byScore;
+      final byBank = a.branch.bank.compareTo(b.branch.bank);
+      return byBank != 0 ? byBank : a.branch.branch.compareTo(b.branch.branch);
+    });
+    return ranked.take(limit).map((item) => item.branch).toList();
   }
+
+  static String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim()
+      .replaceAll(RegExp(r'\s+'), ' ');
 
   /// Extracts distinct banks for filtering.
   static List<String> extractBanks(List<BankBranchOption> branches) {

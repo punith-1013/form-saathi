@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart' as pdfcore;
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import 'letter_generator_service.dart';
@@ -15,7 +16,9 @@ class PdfExportService {
   static Future<pw.Font> _loadFont() async {
     if (_kannadaFont != null) return _kannadaFont!;
     try {
-      final fontData = await rootBundle.load('assets/fonts/NotoSansKannada.ttf');
+      final fontData = await rootBundle.load(
+        'assets/fonts/NotoSansKannada.ttf',
+      );
       _kannadaFont = pw.Font.ttf(fontData);
       return _kannadaFont!;
     } catch (_) {
@@ -113,15 +116,22 @@ class PdfExportService {
             pw.SizedBox(height: 4),
             pw.Container(
               width: double.infinity,
-              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              padding: const pw.EdgeInsets.symmetric(
+                horizontal: 8,
+                vertical: 4,
+              ),
               decoration: pw.BoxDecoration(
                 color: pdfcore.PdfColor.fromHex('#FEF3C7'),
                 border: pw.Border.all(
-                    color: pdfcore.PdfColor.fromHex('#F59E0B'), width: 0.8),
+                  color: pdfcore.PdfColor.fromHex('#F59E0B'),
+                  width: 0.8,
+                ),
                 borderRadius: pw.BorderRadius.circular(4),
               ),
               child: pw.Text(
-                t('Draft Only — Not an Official Submission or Eligibility Guarantee'),
+                t(
+                  'Draft Only — Not an Official Submission or Eligibility Guarantee',
+                ),
                 style: bannerStyle,
                 textAlign: pw.TextAlign.center,
               ),
@@ -133,7 +143,9 @@ class PdfExportService {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Divider(
-                color: pdfcore.PdfColor.fromHex('#CBD5E1'), thickness: 0.5),
+              color: pdfcore.PdfColor.fromHex('#CBD5E1'),
+              thickness: 0.5,
+            ),
             pw.SizedBox(height: 3),
             pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
@@ -152,11 +164,14 @@ class PdfExportService {
             ),
             pw.SizedBox(height: 2),
             pw.Text(
-              t('Draft Only — Not an Official Submission or Eligibility Guarantee'),
+              t(
+                'Draft Only — Not an Official Submission or Eligibility Guarantee',
+              ),
               style: pw.TextStyle(
-                  font: customFont,
-                  fontSize: 7,
-                  color: pdfcore.PdfColor.fromHex('#92400E')),
+                font: customFont,
+                fontSize: 7,
+                color: pdfcore.PdfColor.fromHex('#92400E'),
+              ),
             ),
           ],
         ),
@@ -175,16 +190,19 @@ class PdfExportService {
                     pw.Text(
                       t(form.summary),
                       style: pw.TextStyle(
-                          font: customFont,
-                          fontSize: 8.5,
-                          color: pdfcore.PdfColor.fromHex('#667777')),
+                        font: customFont,
+                        fontSize: 8.5,
+                        color: pdfcore.PdfColor.fromHex('#667777'),
+                      ),
                     ),
                   ],
                 ),
               ),
               pw.Container(
-                padding:
-                    const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 3,
+                ),
                 decoration: pw.BoxDecoration(
                   color: pdfcore.PdfColor.fromHex('#E5F4EF'),
                   borderRadius: pw.BorderRadius.circular(4),
@@ -192,10 +210,11 @@ class PdfExportService {
                 child: pw.Text(
                   t(form.category),
                   style: pw.TextStyle(
-                      font: customFont,
-                      fontSize: 8,
-                      color: pdfcore.PdfColor.fromHex('#087E78'),
-                      fontWeight: pw.FontWeight.bold),
+                    font: customFont,
+                    fontSize: 8,
+                    color: pdfcore.PdfColor.fromHex('#087E78'),
+                    fontWeight: pw.FontWeight.bold,
+                  ),
                 ),
               ),
             ],
@@ -204,7 +223,9 @@ class PdfExportService {
 
           // 1. Formal Application Letter Box
           pw.Text(
-            language == 'kn' ? 'ಅರ್ಜಿ / ಮನವಿ ಪತ್ರ' : 'Formal Application Letter',
+            language == 'kn'
+                ? 'ಅರ್ಜಿ / ಮನವಿ ಪತ್ರ'
+                : 'Formal Application Letter',
             style: labelStyle,
           ),
           pw.SizedBox(height: 4),
@@ -280,34 +301,41 @@ class PdfExportService {
               decoration: pw.BoxDecoration(
                 color: pdfcore.PdfColor.fromHex('#F2F7F4'),
                 border: pw.Border.all(
-                    color: pdfcore.PdfColor.fromHex('#D1E7DD'), width: 0.5),
+                  color: pdfcore.PdfColor.fromHex('#D1E7DD'),
+                  width: 0.5,
+                ),
                 borderRadius: pw.BorderRadius.circular(4),
               ),
               child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(t(doc.name),
-                      style: pw.TextStyle(
-                          font: customFont,
-                          fontSize: 9,
-                          fontWeight: pw.FontWeight.bold)),
+                  pw.Text(
+                    t(doc.name),
+                    style: pw.TextStyle(
+                      font: customFont,
+                      fontSize: 9,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
                   pw.SizedBox(height: 2),
                   pw.Text(
                     '${t('ORIGINAL')}: ${t(doc.original)}  |  ${t('PHOTOCOPY')}: ${t(doc.copy)}',
                     style: pw.TextStyle(
-                        font: customFont,
-                        fontSize: 8,
-                        color: pdfcore.PdfColor.fromHex('#334155')),
+                      font: customFont,
+                      fontSize: 8,
+                      color: pdfcore.PdfColor.fromHex('#334155'),
+                    ),
                   ),
                   if (doc.note.isNotEmpty) ...[
                     pw.SizedBox(height: 2),
                     pw.Text(
                       t(doc.note),
                       style: pw.TextStyle(
-                          font: customFont,
-                          fontSize: 7.5,
-                          fontStyle: pw.FontStyle.italic,
-                          color: pdfcore.PdfColor.fromHex('#64748B')),
+                        font: customFont,
+                        fontSize: 7.5,
+                        fontStyle: pw.FontStyle.italic,
+                        color: pdfcore.PdfColor.fromHex('#64748B'),
+                      ),
                     ),
                   ],
                 ],
@@ -322,20 +350,27 @@ class PdfExportService {
             decoration: pw.BoxDecoration(
               color: pdfcore.PdfColor.fromHex('#F8FAFC'),
               border: pw.Border.all(
-                  color: pdfcore.PdfColor.fromHex('#CBD5E1'), width: 0.5),
+                color: pdfcore.PdfColor.fromHex('#CBD5E1'),
+                width: 0.5,
+              ),
               borderRadius: pw.BorderRadius.circular(4),
             ),
             child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(t('What to do next'),
-                    style: pw.TextStyle(
-                        font: customFont,
-                        fontSize: 8.5,
-                        fontWeight: pw.FontWeight.bold)),
+                pw.Text(
+                  t('What to do next'),
+                  style: pw.TextStyle(
+                    font: customFont,
+                    fontSize: 8.5,
+                    fontWeight: pw.FontWeight.bold,
+                  ),
+                ),
                 pw.SizedBox(height: 2),
                 pw.Text(
-                  t('Print or carry this draft with required documents to your local Bangalore One / Karnataka One center, Grama One center, or Bank branch.'),
+                  t(
+                    'Print or carry this draft with required documents to your local Bangalore One / Karnataka One center, Grama One center, or Bank branch.',
+                  ),
                   style: disclaimerStyle,
                 ),
               ],

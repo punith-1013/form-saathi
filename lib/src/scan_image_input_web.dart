@@ -1,5 +1,7 @@
-import 'dart:convert';
+import 'dart:js_interop';
 import 'dart:typed_data';
+
+import 'package:web/web.dart' as web;
 
 Future<String> buildOcrImageInput(
   Uint8List bytes, {
@@ -12,7 +14,13 @@ Future<String> buildOcrImageInput(
     'bmp' => 'bmp',
     _ => 'png',
   };
-  return 'data:image/$format;base64,${base64Encode(bytes)}';
+  final blob = web.Blob(
+    <web.BlobPart>[bytes.toJS].toJS,
+    web.BlobPropertyBag(type: 'image/$format'),
+  );
+  return web.URL.createObjectURL(blob);
 }
 
-Future<void> cleanupOcrImageInput(String path) async {}
+Future<void> cleanupOcrImageInput(String path) async {
+  if (path.startsWith('blob:')) web.URL.revokeObjectURL(path);
+}

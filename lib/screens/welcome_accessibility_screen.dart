@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../services/accessibility_service.dart';
 import 'home_screen.dart';
@@ -62,7 +63,9 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    t('Your friendly bilingual assistant for banking and public-service forms in Karnataka'),
+                    t(
+                      'Your friendly bilingual assistant for banking and public-service forms in Karnataka',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14 * a11y.textScale,
@@ -126,8 +129,11 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Icon(Icons.accessibility_new_rounded,
-                                  color: primary, size: 22),
+                              Icon(
+                                Icons.accessibility_new_rounded,
+                                color: primary,
+                                size: 22,
+                              ),
                               const SizedBox(width: 8),
                               Text(
                                 t('Accessibility Settings'),
@@ -153,11 +159,26 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
                           const SizedBox(height: 8),
                           Row(
                             children: [
-                              _buildSizeButton(1.0, isKn ? '೧೦೦%' : '100%', a11y, primary),
+                              _buildSizeButton(
+                                1.0,
+                                isKn ? '೧೦೦%' : '100%',
+                                a11y,
+                                primary,
+                              ),
                               const SizedBox(width: 8),
-                              _buildSizeButton(1.25, isKn ? '೧೨೫%' : '125%', a11y, primary),
+                              _buildSizeButton(
+                                1.25,
+                                isKn ? '೧೨೫%' : '125%',
+                                a11y,
+                                primary,
+                              ),
                               const SizedBox(width: 8),
-                              _buildSizeButton(1.5, isKn ? '೧೫೦%' : '150%', a11y, primary),
+                              _buildSizeButton(
+                                1.5,
+                                isKn ? '೧೫೦%' : '150%',
+                                a11y,
+                                primary,
+                              ),
                             ],
                           ),
                           const Divider(height: 24),

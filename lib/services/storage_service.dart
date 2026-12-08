@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../models/form_catalogue_model.dart';
 
 /// Centralized local persistent storage service.
@@ -9,6 +11,7 @@ class StorageService {
   static const String _saveConsentKey = 'formsaathi_save_consent_v1';
   static const String _textScaleKey = 'formsaathi_text_scale_v1';
   static const String _highContrastKey = 'formsaathi_high_contrast_v1';
+  static const String _darkModeKey = 'formsaathi_dark_mode_v1';
   static const String _autoReadTtsKey = 'formsaathi_auto_read_tts_v1';
   static const String _languageKey = 'formsaathi_language_v1';
 
@@ -84,7 +87,9 @@ class StorageService {
 
       final updated = decoded
           .whereType<Map<String, dynamic>>()
-          .where((item) => (item['formTitle'] ?? item['serviceTitle']) != formTitle)
+          .where(
+            (item) => (item['formTitle'] ?? item['serviceTitle']) != formTitle,
+          )
           .toList();
 
       await preferences.setString(_draftsStorageKey, jsonEncode(updated));
@@ -143,6 +148,16 @@ class StorageService {
   static Future<void> saveHighContrast(bool enabled) async {
     final preferences = await SharedPreferences.getInstance();
     await preferences.setBool(_highContrastKey, enabled);
+  }
+
+  static Future<bool> loadDarkMode() async {
+    final preferences = await SharedPreferences.getInstance();
+    return preferences.getBool(_darkModeKey) ?? false;
+  }
+
+  static Future<void> saveDarkMode(bool enabled) async {
+    final preferences = await SharedPreferences.getInstance();
+    await preferences.setBool(_darkModeKey, enabled);
   }
 
   static Future<bool> loadAutoReadTts() async {

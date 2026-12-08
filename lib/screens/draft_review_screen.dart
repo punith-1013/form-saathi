@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
@@ -38,8 +39,11 @@ class DraftReviewScreen extends StatelessWidget {
         bool hasErrors = false;
         for (final field in form.fields) {
           final ans = answers[field.label] ?? '';
-          final validation =
-              field.validate(ans, answers, appLanguageNotifier.value);
+          final validation = field.validate(
+            ans,
+            answers,
+            appLanguageNotifier.value,
+          );
           if (!validation.isValid) {
             hasErrors = true;
             break;
@@ -77,7 +81,9 @@ class DraftReviewScreen extends StatelessWidget {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 12),
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -99,12 +105,17 @@ class DraftReviewScreen extends StatelessWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(Icons.info_outline_rounded,
-                                  color: Color(0xFFB45309), size: 22),
+                              const Icon(
+                                Icons.info_outline_rounded,
+                                color: Color(0xFFB45309),
+                                size: 22,
+                              ),
                               const SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  t('Draft Only — Not an Official Submission or Eligibility Guarantee'),
+                                  t(
+                                    'Draft Only — Not an Official Submission or Eligibility Guarantee',
+                                  ),
                                   style: TextStyle(
                                     fontSize: 13 * a11y.textScale,
                                     fontWeight: FontWeight.bold,
@@ -128,8 +139,11 @@ class DraftReviewScreen extends StatelessWidget {
                               children: [
                                 Row(
                                   children: [
-                                    Icon(Icons.link_rounded,
-                                        color: primary, size: 20),
+                                    Icon(
+                                      Icons.link_rounded,
+                                      color: primary,
+                                      size: 20,
+                                    ),
                                     const SizedBox(width: 8),
                                     Text(
                                       t('Official Source:'),
@@ -186,28 +200,42 @@ class DraftReviewScreen extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 IconButton(
-                                  icon: const Icon(Icons.volume_up_rounded,
-                                      size: 20),
+                                  icon: const Icon(
+                                    Icons.volume_up_rounded,
+                                    size: 20,
+                                  ),
                                   color: primary,
                                   tooltip: t('Read this option aloud'),
                                   onPressed: () {
                                     VoiceService.instance.speak(
                                       letterText,
                                       language: appLanguageNotifier.value,
+                                      onMissingVoice: (message) {
+                                        if (!context.mounted) return;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(content: Text(t(message))),
+                                        );
+                                      },
                                     );
                                   },
                                 ),
                                 IconButton(
-                                  icon:
-                                      const Icon(Icons.copy_rounded, size: 20),
+                                  icon: const Icon(
+                                    Icons.copy_rounded,
+                                    size: 20,
+                                  ),
                                   color: primary,
                                   tooltip: isKn ? 'ಪತ್ರ ನಕಲಿಸಿ' : 'Copy Letter',
                                   onPressed: () async {
                                     await Clipboard.setData(
-                                        ClipboardData(text: letterText));
+                                      ClipboardData(text: letterText),
+                                    );
                                     if (context.mounted) {
-                                      ScaffoldMessenger.of(context)
-                                          .showSnackBar(
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
                                         SnackBar(
                                           content: Text(
                                             isKn
@@ -227,10 +255,14 @@ class DraftReviewScreen extends StatelessWidget {
                         Container(
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: isHigh ? Colors.white : const Color(0xFFFBFDFC),
+                            color: isHigh
+                                ? Colors.white
+                                : const Color(0xFFFBFDFC),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: isHigh ? Colors.black : const Color(0xFFCCE3DC),
+                              color: isHigh
+                                  ? Colors.black
+                                  : const Color(0xFFCCE3DC),
                               width: isHigh ? 2 : 1.2,
                             ),
                             boxShadow: [
@@ -279,7 +311,9 @@ class DraftReviewScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          t('Tap any field to modify your answers before final export.'),
+                          t(
+                            'Tap any field to modify your answers before final export.',
+                          ),
                           style: TextStyle(
                             fontSize: 12 * a11y.textScale,
                             color: isHigh ? Colors.black87 : kMuted,
@@ -311,8 +345,8 @@ class DraftReviewScreen extends StatelessWidget {
                                 side: BorderSide(
                                   color: isValid
                                       ? (isHigh
-                                          ? Colors.black
-                                          : Colors.grey.shade300)
+                                            ? Colors.black
+                                            : Colors.grey.shade300)
                                       : Colors.red,
                                   width: isValid ? 1 : 1.5,
                                 ),
@@ -401,26 +435,31 @@ class DraftReviewScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 8),
-                        ...form.documents.map((doc) => Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: Row(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Icon(Icons.check_circle_outline_rounded,
-                                      size: 16, color: primary),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '${t(doc.name)} (${t(doc.copy)})',
-                                      style: TextStyle(
-                                        fontSize: 13 * a11y.textScale,
-                                        color: textCol,
-                                      ),
+                        ...form.documents.map(
+                          (doc) => Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_outline_rounded,
+                                  size: 16,
+                                  color: primary,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    '${t(doc.name)} (${t(doc.copy)})',
+                                    style: TextStyle(
+                                      fontSize: 13 * a11y.textScale,
+                                      color: textCol,
                                     ),
                                   ),
-                                ],
-                              ),
-                            )),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 20),
                       ],
                     ),
@@ -429,8 +468,10 @@ class DraftReviewScreen extends StatelessWidget {
 
                 // Bottom Export Button
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: cardColor,
                     border: Border(
@@ -454,7 +495,9 @@ class DraftReviewScreen extends StatelessWidget {
                             SnackBar(
                               backgroundColor: Colors.red.shade800,
                               content: Text(
-                                t('Please correct invalid answers marked in red before exporting.'),
+                                t(
+                                  'Please correct invalid answers marked in red before exporting.',
+                                ),
                               ),
                             ),
                           );

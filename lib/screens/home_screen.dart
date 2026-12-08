@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
 import '../services/storage_service.dart';
 import '../services/voice_service.dart';
 import 'accessibility_dialog.dart';
+import 'appointments_screen.dart';
 import 'assistant_chat_screen.dart';
 import 'conversation_flow_screen.dart';
 import 'form_overview_screen.dart';
@@ -20,7 +22,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedTabIndex = 0;
-  String _selectedCategory = 'All Services';
+  String? _selectedCategory;
   List<SavedDraft> _savedDrafts = [];
 
   @override
@@ -45,28 +47,47 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, _) {
         final isKn = appLanguageNotifier.value == 'kn';
         final isHigh = a11y.isHighContrast;
-        final bg = isHigh ? Colors.white : kPaper;
-        final cardColor = isHigh ? const Color(0xFFF0F0F0) : Colors.white;
-        final textCol = isHigh ? Colors.black : kInk;
-        final primary = isHigh ? kHighContrastPrimary : kTeal;
+        final isDark = a11y.isDarkMode && !isHigh;
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
 
         return Scaffold(
           backgroundColor: bg,
           appBar: AppBar(
-            backgroundColor: isHigh ? Colors.white : Colors.white,
+            backgroundColor: cardColor,
             elevation: isHigh ? 2 : 0.8,
             title: Row(
               children: [
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: kMint,
+                    color: isDark ? const Color(0xFF28413D) : kMint,
                     borderRadius: BorderRadius.circular(10),
-                    border: isHigh ? Border.all(color: Colors.black, width: 1.5) : null,
+                    border: isHigh
+                        ? Border.all(color: Colors.black, width: 1.5)
+                        : null,
                   ),
-                  child: const Icon(
+                  child: Icon(
                     Icons.account_balance_rounded,
-                    color: kTeal,
+                    color: primary,
                     size: 22,
                   ),
                 ),
@@ -84,7 +105,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     Text(
-                      isKn ? 'ಫಾರ್ಮ್ ಸಂಗಾತಿ · ಕರ್ನಾಟಕ' : 'Public Forms Assistant',
+                      isKn
+                          ? 'ಫಾರ್ಮ್ ಸಂಗಾತಿ · ಕರ್ನಾಟಕ'
+                          : 'Public Forms Assistant',
                       style: TextStyle(
                         fontSize: 10 * a11y.textScale,
                         color: isHigh ? Colors.black87 : kMuted,
@@ -103,18 +126,31 @@ class _HomeScreenState extends State<HomeScreen> {
                 child: Container(
                   margin: const EdgeInsets.symmetric(vertical: 8),
                   decoration: BoxDecoration(
-                    color: isHigh ? Colors.grey.shade200 : kMint,
+                    color: isHigh
+                        ? Colors.grey.shade200
+                        : isDark
+                        ? const Color(0xFF28413D)
+                        : kMint,
                     borderRadius: BorderRadius.circular(20),
                     border: Border.all(
-                      color: isHigh ? Colors.black : kTeal.withValues(alpha: 0.3),
+                      color: isHigh
+                          ? Colors.black
+                          : kTeal.withValues(alpha: 0.3),
                     ),
                   ),
                   child: TextButton.icon(
                     style: TextButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
                       minimumSize: const Size(48, 36),
                     ),
-                    icon: Icon(Icons.language_rounded, size: 16, color: primary),
+                    icon: Icon(
+                      Icons.language_rounded,
+                      size: 16,
+                      color: primary,
+                    ),
                     label: Text(
                       isKn ? 'English' : 'ಕನ್ನಡ',
                       style: TextStyle(
@@ -150,13 +186,30 @@ class _HomeScreenState extends State<HomeScreen> {
             index: _selectedTabIndex,
             children: [
               // Tab 0: Unique Dashboard & Forms Catalog
-              _buildUniqueDashboardTab(a11y, isHigh, bg, cardColor, textCol, primary, isKn),
+              _buildUniqueDashboardTab(
+                a11y,
+                isHigh,
+                isDark,
+                bg,
+                cardColor,
+                textCol,
+                primary,
+                isKn,
+              ),
 
               // Tab 1: Assistant Chat
               const AssistantChatScreen(),
 
               // Tab 2: My Drafts
-              _buildDraftsTab(a11y, isHigh, bg, cardColor, textCol, primary, isKn),
+              _buildDraftsTab(
+                a11y,
+                isHigh,
+                bg,
+                cardColor,
+                textCol,
+                primary,
+                isKn,
+              ),
 
               // Tab 3: Privacy & Help
               PrivacyHelpScreen(onDraftsChanged: _loadDrafts),
@@ -177,7 +230,7 @@ class _HomeScreenState extends State<HomeScreen> {
               NavigationDestination(
                 icon: const Icon(Icons.chat_bubble_outline_rounded),
                 selectedIcon: const Icon(Icons.chat_bubble_rounded),
-                label: t('Bank assistant'),
+                label: isKn ? 'ಸಹಾಯಕ' : 'Assistant',
               ),
               NavigationDestination(
                 icon: Badge(
@@ -207,6 +260,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildUniqueDashboardTab(
     AccessibilityService a11y,
     bool isHigh,
+    bool isDark,
     Color bg,
     Color cardColor,
     Color textCol,
@@ -218,11 +272,8 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedCategory == 'Karnataka Public Services') {
         return form.isPublicService;
       }
-      return true;
+      return false;
     }).toList();
-
-    final now = DateTime.now();
-    final dateDisplay = '${now.day} ${_getMonthName(now.month, isKn)} ${now.year}';
 
     return RefreshIndicator(
       onRefresh: _loadDrafts,
@@ -238,12 +289,16 @@ class _HomeScreenState extends State<HomeScreen> {
               gradient: isHigh
                   ? null
                   : const LinearGradient(
-                      colors: [Color(0xFF095A54), Color(0xFF0F7A72), Color(0xFF148A81)],
+                      colors: [
+                        Color(0xFF095A54),
+                        Color(0xFF0F7A72),
+                        Color(0xFF148A81),
+                      ],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
               color: isHigh ? Colors.black : null,
-              borderRadius: BorderRadius.circular(20),
+              borderRadius: BorderRadius.circular(26),
               boxShadow: isHigh
                   ? null
                   : [
@@ -254,245 +309,181 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ],
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Stack(
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Positioned(
+                  right: -12,
+                  top: 20,
+                  child: Container(
+                    width: 112,
+                    height: 112,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.white.withValues(alpha: 0.08),
+                    ),
+                    child: Icon(
+                      Icons.description_rounded,
+                      size: 54,
+                      color: Color(0x88FFFFFF),
+                    ),
+                  ),
+                ),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.verified_rounded, size: 14, color: Color(0xFFFDE047)),
-                          const SizedBox(width: 5),
-                          Text(
-                            isKn ? 'ಕರ್ನಾಟಕ ಸೇವಾ ಮಾರ್ಗದರ್ಶಿ' : 'Karnataka Civic Guide',
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.account_balance_rounded,
+                            color: Colors.white,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            isKn
+                                ? 'ಫಾರ್ಮ್‌ಸಾಥಿ · ಕರ್ನಾಟಕ'
+                                : 'FORMSAATHI  ·  KARNATAKA',
                             style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 11 * a11y.textScale,
-                              fontWeight: FontWeight.bold,
+                              color: Colors.white.withValues(alpha: 0.92),
+                              fontSize: 10 * a11y.textScale,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 1,
                             ),
                           ),
-                        ],
+                        ),
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          color: Color(0xFFFDE68A),
+                          size: 20,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 22),
+                    Text(
+                      isKn ? 'ನಮಸ್ಕಾರ 👋' : 'Namaste 👋',
+                      style: TextStyle(
+                        fontSize: 27 * a11y.textScale,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
                       ),
                     ),
-                    Text(
-                      dateDisplay,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontSize: 11 * a11y.textScale,
+                    const SizedBox(height: 7),
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 280),
+                      child: Text(
+                        isKn
+                            ? 'ನಿಮ್ಮ ಮುಂದಿನ ಫಾರ್ಮ್ ಸಿದ್ಧಪಡಿಸಲು ನಾವು ಸಹಾಯ ಮಾಡುತ್ತೇವೆ.'
+                            : 'Let’s make your next form easier to understand and prepare.',
+                        style: TextStyle(
+                          fontSize: 14 * a11y.textScale,
+                          color: Colors.white.withValues(alpha: 0.92),
+                          height: 1.4,
+                        ),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 14),
-                Text(
-                  isKn ? 'ನಮಸ್ಕಾರ \u{1F44B}' : 'Namaste \u{1F44B}',
-                  style: TextStyle(
-                    fontSize: 26 * a11y.textScale,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  t('What can we help\nyou do today?'),
-                  style: TextStyle(
-                    fontSize: 15 * a11y.textScale,
-                    color: Colors.white.withValues(alpha: 0.92),
-                    height: 1.35,
-                  ),
-                ),
               ],
             ),
           ),
           const SizedBox(height: 16),
 
-          // ==========================================
-          // 2. QUICK FAST-TRACK SERVICES SHORTCUTS
-          // ==========================================
-          Row(
-            children: [
-              Text(
-                isKn ? 'ಜನಪ್ರಿಯ ಸೇವೆಗಳು' : 'Fast-Track Services',
-                style: TextStyle(
-                  fontSize: 15 * a11y.textScale,
-                  fontWeight: FontWeight.bold,
-                  color: textCol,
-                ),
-              ),
-              const Spacer(),
-              Text(
-                isKn ? '೧-ಟ್ಯಾಪ್ ಪ್ರಾರಂಭ' : '1-Tap Start',
-                style: TextStyle(
-                  fontSize: 11 * a11y.textScale,
-                  color: primary,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              // Fast Track 1: Seva Sindhu
-              Expanded(
-                child: _buildFastTrackCard(
-                  title: isKn ? 'ಸೇವಾ ಸಿಂಧು ಪ್ರಮಾಣಪತ್ರ' : 'Seva Sindhu Certificate',
-                  subtitle: isKn ? 'ಜಾತಿ ಮತ್ತು ಆದಾಯ' : 'Caste & Income',
-                  icon: Icons.assignment_ind_rounded,
-                  badgeColor: const Color(0xFFFEF3C7),
-                  badgeTextColor: const Color(0xFF92400E),
-                  badgeLabel: isKn ? 'ಸರಕಾರಿ' : 'Govt',
-                  a11y: a11y,
-                  isHigh: isHigh,
-                  cardColor: cardColor,
-                  textCol: textCol,
-                  onTap: () {
-                    final form = formCatalogueList.firstWhere(
-                      (f) => f.id == 'karnataka_seva_sindhu_income_caste',
-                      orElse: () => formCatalogueList.first,
-                    );
-                    _openFormOverview(form);
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-              // Fast Track 2: Savings Account
-              Expanded(
-                child: _buildFastTrackCard(
-                  title: isKn ? 'ಉಳಿತಾಯ ಖಾತೆ' : 'Savings Account',
-                  subtitle: isKn ? 'ಬ್ಯಾಂಕ್ ಶಾಖೆ ಅರ್ಜಿ' : 'Open Account',
-                  icon: Icons.account_balance_rounded,
-                  badgeColor: const Color(0xFFE0F2FE),
-                  badgeTextColor: const Color(0xFF0369A1),
-                  badgeLabel: isKn ? 'ಬ್ಯಾಂಕಿಂಗ್' : 'Banking',
-                  a11y: a11y,
-                  isHigh: isHigh,
-                  cardColor: cardColor,
-                  textCol: textCol,
-                  onTap: () {
-                    final form = formCatalogueList.firstWhere(
-                      (f) => f.id == 'bank_savings_account',
-                      orElse: () => formCatalogueList.first,
-                    );
-                    _openFormOverview(form);
-                  },
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-
-          // ==========================================
-          // 3. VOICE AI ASSISTANT CARD TRIGGER
-          // ==========================================
-          InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => setState(() => _selectedTabIndex = 1),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: isHigh ? Colors.white : const Color(0xFFF0FDF4),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: isHigh ? Colors.black : const Color(0xFFBBF7D0),
-                  width: isHigh ? 2 : 1.2,
-                ),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: primary,
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.mic_rounded, color: Colors.white, size: 20),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t('Chat with FormSaathi'),
-                          style: TextStyle(
-                            fontSize: 14 * a11y.textScale,
-                            fontWeight: FontWeight.bold,
-                            color: textCol,
-                          ),
-                        ),
-                        Text(
-                          isKn ? 'ಮಾತನಾಡಿ ಅಥವಾ ಟೈಪ್ ಮಾಡಿ ಹುಡುಕಿ' : 'Ask questions or speak naturally',
-                          style: TextStyle(
-                            fontSize: 11.5 * a11y.textScale,
-                            color: isHigh ? Colors.black87 : kMuted,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.arrow_forward_ios_rounded, size: 14, color: primary),
-                ],
+          if (_selectedCategory == null) ...[
+            Text(
+              isKn
+                  ? 'ಹಂತ 1 · ನಿಮಗೆ ಯಾವ ಸೇವೆ ಬೇಕು?'
+                  : 'Step 1 · What do you need help with?',
+              style: TextStyle(
+                fontSize: 18 * a11y.textScale,
+                fontWeight: FontWeight.w800,
+                color: textCol,
               ),
             ),
-          ),
-          const SizedBox(height: 18),
-
-          // ==========================================
-          // 4. ACTIVE DRAFTS PROMINENT RESUME CARD (If any)
-          // ==========================================
-          if (_savedDrafts.isNotEmpty) ...[
-            _buildActiveDraftBanner(a11y, isHigh, primary, cardColor, textCol, isKn),
+            const SizedBox(height: 6),
+            Text(
+              isKn ? 'ಮೊದಲು ಬ್ಯಾಂಕಿಂಗ್ ಅಥವಾ ಸರ್ಕಾರಿ ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.' : 'First choose Banking or Government services. We’ll guide you to the right form next.',
+              style: TextStyle(
+                fontSize: 13 * a11y.textScale,
+                color: isHigh ? Colors.black87 : kMuted,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _buildServiceChoiceCard(
+              title: isKn ? 'ಬ್ಯಾಂಕಿಂಗ್' : 'Banking',
+              subtitle: isKn ? 'ಖಾತೆ, ಹಣ ವರ್ಗಾವಣೆ, ಠೇವಣಿ, ಸಾಲ ಮತ್ತು ಇತರೆ' : 'Accounts, deposits, withdrawals, transfers, loans and more',
+              icon: Icons.account_balance_rounded,
+              cardColor: cardColor,
+              textColor: textCol,
+              accent: isDark ? const Color(0xFF72D8CB) : kTeal,
+              onTap: () => setState(() => _selectedCategory = 'Banking'),
+            ),
+            const SizedBox(height: 10),
+            _buildServiceChoiceCard(
+              title: isKn ? 'ಸರ್ಕಾರಿ ಸೇವೆಗಳು' : 'Government services',
+              subtitle: isKn
+                  ? 'ಕರ್ನಾಟಕದ ಸಾರ್ವಜನಿಕ ಸೇವೆಗಳು ಮತ್ತು ಅರ್ಜಿಗಳು'
+                  : 'Karnataka public services and applications',
+              icon: Icons.account_balance_outlined,
+              cardColor: cardColor,
+              textColor: textCol,
+              accent: isDark
+                  ? const Color(0xFFFFC66D)
+                  : const Color(0xFFB45309),
+              onTap: () => setState(
+                () => _selectedCategory = 'Karnataka Public Services',
+              ),
+            ),
             const SizedBox(height: 18),
+          ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    isKn
+                        ? 'ಹಂತ 2 · ${_selectedCategory == 'Banking' ? 'ಬ್ಯಾಂಕಿಂಗ್' : 'ಸರ್ಕಾರಿ'} ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ'
+                        : 'Step 2 · Choose a ${_selectedCategory == 'Banking' ? 'banking' : 'government'} service',
+                    style: TextStyle(
+                      fontSize: 17 * a11y.textScale,
+                      fontWeight: FontWeight.w800,
+                      color: textCol,
+                    ),
+                  ),
+                ),
+                TextButton.icon(
+                  onPressed: () => setState(() => _selectedCategory = null),
+                  icon: const Icon(Icons.edit_rounded, size: 17),
+                  label: Text(isKn ? 'ಬದಲಿಸಿ' : 'Change'),
+                ),
+              ],
+            ),
+            Text(
+              isKn
+                  ? 'ನಿಮ್ಮ ಕೆಲಸಕ್ಕೆ ಹೊಂದುವ ಆಯ್ಕೆಯನ್ನು ಒತ್ತಿ. ಮುಂದಿನ ಹಂತಗಳನ್ನು ಆ್ಯಪ್ ತೋರಿಸುತ್ತದೆ.'
+                  : 'Tap the request that matches what you want to do. FormSaathi will guide you through the next steps.',
+              style: TextStyle(
+                fontSize: 13 * a11y.textScale,
+                color: isHigh ? Colors.black87 : kMuted,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
           ],
 
-          // ==========================================
-          // 5. CATEGORY FILTER PILLS WITH BADGE COUNTS
-          // ==========================================
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildCategoryPill(
-                  'All Services',
-                  '${formCatalogueList.length}',
-                  a11y,
-                  primary,
-                ),
-                const SizedBox(width: 8),
-                _buildCategoryPill(
-                  'Karnataka Public Services',
-                  '1',
-                  a11y,
-                  primary,
-                ),
-                const SizedBox(width: 8),
-                _buildCategoryPill(
-                  'Banking',
-                  '10',
-                  a11y,
-                  primary,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          // ==========================================
-          // 6. ENHANCED FORM CARDS WITH BADGES & TTS
-          // ==========================================
+          // The service list appears only after the user picks a category.
           ...filteredForms.map((form) {
             final draft = _savedDrafts.cast<SavedDraft?>().firstWhere(
-                  (d) => d?.formTitle == form.title,
-                  orElse: () => null,
-                );
+              (d) => d?.formTitle == form.title,
+              orElse: () => null,
+            );
 
             final isKarnatakaGovt = form.isPublicService;
 
@@ -507,7 +498,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   side: BorderSide(
                     color: isHigh
                         ? Colors.black
-                        : (isKarnatakaGovt ? const Color(0xFFFDE68A) : Colors.grey.shade200),
+                        : (isKarnatakaGovt
+                              ? const Color(0xFFFDE68A)
+                              : Colors.grey.shade200),
                     width: isHigh ? 2 : 1,
                   ),
                 ),
@@ -532,7 +525,9 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               child: Icon(
                                 form.icon,
-                                color: isKarnatakaGovt ? const Color(0xFFB45309) : primary,
+                                color: isKarnatakaGovt
+                                    ? const Color(0xFFB45309)
+                                    : primary,
                                 size: 24,
                               ),
                             ),
@@ -544,12 +539,17 @@ class _HomeScreenState extends State<HomeScreen> {
                                   Row(
                                     children: [
                                       Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: isKarnatakaGovt
                                               ? const Color(0xFFFDE68A)
                                               : const Color(0xFFCCECE6),
-                                          borderRadius: BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
                                         ),
                                         child: Text(
                                           t(form.category),
@@ -588,6 +588,13 @@ class _HomeScreenState extends State<HomeScreen> {
                                   VoiceService.instance.speak(
                                     '${t(form.title)}. ${t(form.summary)}',
                                     language: appLanguageNotifier.value,
+                                    onMissingVoice: (message) {
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                            SnackBar(content: Text(t(message))),
+                                          );
+                                    },
                                   );
                                 },
                               ),
@@ -606,7 +613,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         const SizedBox(height: 10),
                         Row(
                           children: [
-                            const Icon(Icons.verified_outlined, size: 14, color: kTeal),
+                            const Icon(
+                              Icons.verified_outlined,
+                              size: 14,
+                              color: kTeal,
+                            ),
                             const SizedBox(width: 4),
                             Expanded(
                               child: Text(
@@ -621,7 +632,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                             if (draft != null)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFE0F2FE),
                                   borderRadius: BorderRadius.circular(6),
@@ -644,83 +658,121 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             );
           }),
+          if (_savedDrafts.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            _buildActiveDraftBanner(
+              a11y,
+              isHigh,
+              isDark,
+              primary,
+              cardColor,
+              textCol,
+              isKn,
+            ),
+            const SizedBox(height: 16),
+          ],
+          if (_selectedCategory != null) ...[
+            Card(
+              elevation: 0.6,
+              color: cardColor,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(
+                  color: isHigh ? Colors.black : const Color(0xFFD6E7E2),
+                ),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: isDark ? const Color(0xFF28413D) : kMint,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(Icons.event_available_rounded, color: primary),
+                ),
+                title: Text(
+                  t('Visit planning & online steps'),
+                  style: TextStyle(color: textCol, fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  t(
+                    'Choose a sample visit time, save a demo token, or prepare for an official portal.',
+                  ),
+                  style: TextStyle(color: isHigh ? Colors.black87 : kMuted),
+                ),
+                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AppointmentsScreen(),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildFastTrackCard({
+  Widget _buildServiceChoiceCard({
     required String title,
     required String subtitle,
     required IconData icon,
-    required Color badgeColor,
-    required Color badgeTextColor,
-    required String badgeLabel,
-    required AccessibilityService a11y,
-    required bool isHigh,
     required Color cardColor,
-    required Color textCol,
+    required Color textColor,
+    required Color accent,
     required VoidCallback onTap,
   }) {
     return Card(
       color: cardColor,
-      elevation: 0.5,
+      margin: EdgeInsets.zero,
+      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(
-          color: isHigh ? Colors.black : Colors.grey.shade200,
-          width: isHigh ? 1.5 : 1,
-        ),
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: accent.withValues(alpha: 0.28)),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
         child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          padding: const EdgeInsets.all(18),
+          child: Row(
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Icon(icon, color: kTeal, size: 22),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: badgeColor,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      badgeLabel,
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon, color: accent, size: 28),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
                       style: TextStyle(
-                        fontSize: 9.5 * a11y.textScale,
-                        fontWeight: FontWeight.bold,
-                        color: badgeTextColor,
+                        color: textColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 13 * a11y.textScale,
-                  color: textCol,
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: TextStyle(color: kMuted, height: 1.3),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11 * a11y.textScale,
-                  color: kMuted,
-                ),
-              ),
+              Icon(Icons.arrow_forward_ios_rounded, color: accent, size: 18),
             ],
           ),
         ),
@@ -731,6 +783,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildActiveDraftBanner(
     AccessibilityService a11y,
     bool isHigh,
+    bool isDark,
     Color primary,
     Color cardColor,
     Color textCol,
@@ -748,10 +801,18 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isHigh ? Colors.white : const Color(0xFFF0FDF4),
+        color: isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF1D332D)
+            : const Color(0xFFF0FDF4),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: isHigh ? Colors.black : const Color(0xFF86EFAC),
+          color: isHigh
+              ? Colors.black
+              : isDark
+              ? const Color(0xFF416F5D)
+              : const Color(0xFF86EFAC),
           width: isHigh ? 2 : 1.2,
         ),
       ),
@@ -760,7 +821,11 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.edit_note_rounded, color: Color(0xFF16A34A), size: 22),
+              const Icon(
+                Icons.edit_note_rounded,
+                color: Color(0xFF16A34A),
+                size: 22,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -797,7 +862,9 @@ class _HomeScreenState extends State<HomeScreen> {
             child: LinearProgressIndicator(
               value: progress,
               backgroundColor: const Color(0xFFDCFCE7),
-              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF16A34A)),
+              valueColor: const AlwaysStoppedAnimation<Color>(
+                Color(0xFF16A34A),
+              ),
               minHeight: 6,
             ),
           ),
@@ -809,53 +876,34 @@ class _HomeScreenState extends State<HomeScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFF16A34A),
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
               ),
               onPressed: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => ConversationFlowScreen(
-                      form: form,
-                      initialAnswers: latestDraft.answers,
-                      initialIndex: latestDraft.nextQuestionIndex,
-                    ),
-                  ),
-                ).then((_) => _loadDrafts());
+                Navigator.of(context)
+                    .push(
+                      MaterialPageRoute(
+                        builder: (_) => ConversationFlowScreen(
+                          form: form,
+                          initialAnswers: latestDraft.answers,
+                          initialIndex: latestDraft.nextQuestionIndex,
+                        ),
+                      ),
+                    )
+                    .then((_) => _loadDrafts());
               },
               child: Text(
                 t('Resume draft'),
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13 * a11y.textScale),
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 13 * a11y.textScale,
+                ),
               ),
             ),
           ),
         ],
       ),
-    );
-  }
-
-  Widget _buildCategoryPill(
-    String category,
-    String count,
-    AccessibilityService a11y,
-    Color primary,
-  ) {
-    final isSelected = _selectedCategory == category;
-    return ChoiceChip(
-      label: Text(
-        '${t(category)} ($count)',
-        style: TextStyle(
-          fontSize: 12.5 * a11y.textScale,
-          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-        ),
-      ),
-      selected: isSelected,
-      selectedColor: primary,
-      labelStyle: TextStyle(
-        color: isSelected ? Colors.white : Colors.black87,
-      ),
-      onSelected: (selected) {
-        if (selected) setState(() => _selectedCategory = category);
-      },
     );
   }
 
@@ -875,7 +923,11 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(Icons.drafts_outlined, size: 64, color: Colors.grey.shade400),
+              Icon(
+                Icons.drafts_outlined,
+                size: 64,
+                color: Colors.grey.shade400,
+              ),
               const SizedBox(height: 16),
               Text(
                 t('No drafts saved yet'),
@@ -887,7 +939,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                t('When you start answering questions on any form, you can save your progress and continue here.'),
+                t(
+                  'When you start answering questions on any form, you can save your progress and continue here.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 13 * a11y.textScale,
@@ -932,7 +986,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: Colors.red,
+                      ),
                       tooltip: t('Delete Draft'),
                       onPressed: () async {
                         await StorageService.deleteDraft(draft.formTitle);
@@ -959,15 +1016,17 @@ class _HomeScreenState extends State<HomeScreen> {
                       foregroundColor: Colors.white,
                     ),
                     onPressed: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => ConversationFlowScreen(
-                            form: form,
-                            initialAnswers: draft.answers,
-                            initialIndex: draft.nextQuestionIndex,
-                          ),
-                        ),
-                      ).then((_) => _loadDrafts());
+                      Navigator.of(context)
+                          .push(
+                            MaterialPageRoute(
+                              builder: (_) => ConversationFlowScreen(
+                                form: form,
+                                initialAnswers: draft.answers,
+                                initialIndex: draft.nextQuestionIndex,
+                              ),
+                            ),
+                          )
+                          .then((_) => _loadDrafts());
                     },
                     child: Text(t('Resume draft')),
                   ),
@@ -981,20 +1040,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _openFormOverview(FormCatalogueItem form, {SavedDraft? existingDraft}) {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => FormOverviewScreen(
-          form: form,
-          existingDraft: existingDraft,
-        ),
-      ),
-    ).then((_) => _loadDrafts());
-  }
-
-  String _getMonthName(int month, bool isKn) {
-    const en = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-    const kn = ['ಜನವರಿ', 'ಫೆಬ್ರವರಿ', 'ಮಾರ್ಚ್', 'ಏಪ್ರಿಲ್', 'ಮೇ', 'ಜೂನ್', 'ಜುಲೈ', 'ಆಗಸ್ಟ್', 'ಸೆಪ್ಟೆಂಬರ್', 'ಅಕ್ಟೋಬರ್', 'ನವೆಂಬರ್', 'ಡಿಸೆಂಬರ್'];
-    final idx = (month - 1).clamp(0, 11);
-    return isKn ? kn[idx] : en[idx];
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) =>
+                FormOverviewScreen(form: form, existingDraft: existingDraft),
+          ),
+        )
+        .then((_) => _loadDrafts());
   }
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../models/form_catalogue_model.dart';
 
 // Brand Color Palette
@@ -17,13 +18,13 @@ const Color kHighContrastBorder = Color(0xFF000000);
 
 final ValueNotifier<String> appLanguageNotifier = ValueNotifier<String>('en');
 
-String t(String english) =>
-    appLanguageNotifier.value == 'kn' ? (kannadaTranslations[english] ?? english) : english;
+String t(String english) => appLanguageNotifier.value == 'kn'
+    ? (kannadaTranslations[english] ?? english)
+    : english;
 
 // Backward-compatible alias
 
 const Map<String, String> kannadaTranslations = <String, String>{
-
   'Forms, made easier': 'ಫಾರ್ಮ್‌ಗಳನ್ನು ಸುಲಭಗೊಳಿಸುವ ಸಂಗಾತಿ',
   'Home': 'ಮುಖಪುಟ',
   'My drafts': 'ನನ್ನ ಕರಡುಗಳು',
@@ -114,6 +115,24 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Draft deleted.': 'ಕರಡು ಅಳಿಸಲಾಗಿದೆ.',
   'Edit answers': 'ಉತ್ತರಗಳನ್ನು ತಿದ್ದುಪಡಿ ಮಾಡಿ',
   'Choose bank and branch': 'ಬ್ಯಾಂಕ್ ಮತ್ತು ಶಾಖೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ',
+  'Search and select bank branch': 'ಬ್ಯಾಂಕ್ ಶಾಖೆಯನ್ನು ಹುಡುಕಿ ಆಯ್ಕೆಮಾಡಿ',
+  'Change bank or branch': 'ಬ್ಯಾಂಕ್ ಅಥವಾ ಶಾಖೆ ಬದಲಾಯಿಸಿ',
+  'Find your bank branch': 'ನಿಮ್ಮ ಬ್ಯಾಂಕ್ ಶಾಖೆಯನ್ನು ಹುಡುಕಿ',
+  'Search bank, branch, district or IFSC':
+      'ಬ್ಯಾಂಕ್, ಶಾಖೆ, ಜಿಲ್ಲೆ ಅಥವಾ IFSC ಹುಡುಕಿ',
+  'Popular banks': 'ಜನಪ್ರಿಯ ಬ್ಯಾಂಕ್‌ಗಳು',
+  'Type a bank, branch, city, district or IFSC to search.':
+      'ಹುಡುಕಲು ಬ್ಯಾಂಕ್, ಶಾಖೆ, ನಗರ, ಜಿಲ್ಲೆ ಅಥವಾ IFSC ಟೈಪ್ ಮಾಡಿ.',
+  'Search for the bank and the area. You can search by district too.':
+      'ಬ್ಯಾಂಕ್ ಮತ್ತು ಪ್ರದೇಶವನ್ನು ಹುಡುಕಿ. ಜಿಲ್ಲೆ ಹೆಸರಿನಿಂದಲೂ ಹುಡುಕಬಹುದು.',
+  'Showing the first 150 matches. Add a district or area to narrow your search.': 'ಮೊದಲ 150 ಫಲಿತಾಂಶಗಳನ್ನು ತೋರಿಸಲಾಗಿದೆ. ಹುಡುಕಾಟವನ್ನು ಕಡಿಮೆ ಮಾಡಲು ಜಿಲ್ಲೆ ಅಥವಾ ಪ್ರದೇಶ ಸೇರಿಸಿ.',
+  'matching branches': 'ಹೊಂದುವ ಶಾಖೆಗಳು',
+  'Branch list unavailable': 'ಶಾಖೆಗಳ ಪಟ್ಟಿ ಲಭ್ಯವಿಲ್ಲ',
+  'No matches found. Check the spelling or try the district name.':
+      'ಹೊಂದಾಣಿಕೆ ಸಿಗಲಿಲ್ಲ. ಕಾಗುಣಿತ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಜಿಲ್ಲೆಯ ಹೆಸರನ್ನು ಪ್ರಯತ್ನಿಸಿ.',
+  'Branch details come from a public IFSC directory. Confirm them with your bank.': 'ಶಾಖೆಯ ವಿವರಗಳು ಸಾರ್ವಜನಿಕ IFSC ಪಟ್ಟಿಯಿಂದ ಬಂದಿವೆ. ಬ್ಯಾಂಕ್‌ನಲ್ಲಿ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.',
+  'Clear search': 'ಹುಡುಕಾಟ ಅಳಿಸಿ',
+  'Add': 'ಸೇರಿಸಿ',
   'Enter branch manually': 'ಶಾಖೆಯ ವಿವರವನ್ನು ಕೈಯಾರೆ ನಮೂದಿಸಿ',
   'Search banks': 'ಬ್ಯಾಂಕ್‌ಗಳನ್ನು ಹುಡುಕಿ',
   'Search branches, city or district': 'ಶಾಖೆ, ನಗರ ಅಥವಾ ಜಿಲ್ಲೆಯನ್ನು ಹುಡುಕಿ',
@@ -145,6 +164,8 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Could not read aloud in this language on this device.':
       'ಈ ಸಾಧನದಲ್ಲಿ ಈ ಭಾಷೆಯಲ್ಲಿ ಧ್ವನಿಯಾಗಿ ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
   'No Kannada voice is installed or available here. Install a Kannada text-to-speech voice in your device settings, then try again.': 'ಇಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಲಭ್ಯವಿಲ್ಲ. ಸಾಧನದ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಕನ್ನಡ ಪಠ್ಯ-ಧ್ವನಿ ಆಯ್ಕೆಯನ್ನು ಸ್ಥಾಪಿಸಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'Kannada voice is not available yet. On Android, open Settings > Accessibility > Text-to-speech output, choose your speech engine, and install Kannada voice data. Return to FormSaathi and try again.': 'ಕನ್ನಡ ಧ್ವನಿ ಇನ್ನೂ ಲಭ್ಯವಿಲ್ಲ. Android ನಲ್ಲಿ ಸೆಟ್ಟಿಂಗ್‌ಗಳು > ಪ್ರವೇಶಸಾಧ್ಯತೆ > ಪಠ್ಯದಿಂದ ಧ್ವನಿ ಔಟ್‌ಪುಟ್ ತೆರೆಯಿರಿ, ಧ್ವನಿ ಎಂಜಿನ್ ಆಯ್ಕೆಮಾಡಿ ಮತ್ತು ಕನ್ನಡ ಧ್ವನಿ ಡೇಟಾ ಸ್ಥಾಪಿಸಿ. FormSaathi ಗೆ ಹಿಂದಿರುಗಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+  'No Kannada voice was found in this browser or device. Install a Kannada speech voice in your device speech settings, reopen the app, and try again. Voice availability depends on the speech engine.': 'ಈ ಬ್ರೌಸರ್ ಅಥವಾ ಸಾಧನದಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಸಿಗಲಿಲ್ಲ. ಸಾಧನದ ಧ್ವನಿ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಕನ್ನಡ ಧ್ವನಿ ಸ್ಥಾಪಿಸಿ, ಆಪ್ ಮತ್ತೆ ತೆರೆಯಿರಿ ಮತ್ತು ಪ್ರಯತ್ನಿಸಿ. ಧ್ವನಿ ಲಭ್ಯತೆ ಎಂಜಿನ್ ಮೇಲೆ ಅವಲಂಬಿತವಾಗಿದೆ.',
   'Take a photo': 'ಫೋಟೋ ತೆಗೆದುಕೊಳ್ಳಿ',
   'Choose from gallery': 'ಗ್ಯಾಲರಿಯಿಂದ ಆಯ್ಕೆಮಾಡಿ',
   'Choose a photo or PDF': 'ಫೋಟೋ ಅಥವಾ PDF ಆಯ್ಕೆಮಾಡಿ',
@@ -238,6 +259,137 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Close a bank account': 'ಬ್ಯಾಂಕ್ ಖಾತೆ ಮುಚ್ಚಿ',
   'Prepare an account closure request.': 'ಖಾತೆ ಮುಚ್ಚುವ ವಿನಂತಿ ಸಿದ್ಧಪಡಿಸಿ.',
   'Bank and branch': 'ಬ್ಯಾಂಕ್ ಮತ್ತು ಶಾಖೆ',
+  'Does the bank require a form for this request?':
+      'ಈ ಬ್ಯಾಂಕ್ ವಿನಂತಿಗೆ ಫಾರ್ಮ್ ಬೇಕೇ?',
+  'Yes — scan the bank form': 'ಹೌದು — ಬ್ಯಾಂಕ್ ಫಾರ್ಮ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
+  'No — skip the bank form': 'ಇಲ್ಲ — ಫಾರ್ಮ್ ಹಂತ ಬಿಟ್ಟುಬಿಡಿ',
+  'Scan the bank form': 'ಬ್ಯಾಂಕ್ ಫಾರ್ಮ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
+  'Open live camera scan': 'ಕ್ಯಾಮೆರಾ ತೆರೆಯಿರಿ ಮತ್ತು ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
+  'Scan document with camera': 'ಕ್ಯಾಮೆರಾದಿಂದ ದಾಖಲೆ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ',
+  'Tap "Scan document" while answering a question. On Android, the document scanner detects page edges and straightens/crops the page; it may need internet the first time to download the scanner from Google Play services. If it is unavailable, FormSaathi opens the regular camera. OCR runs on the device. You can also choose a photo or PDF. FormSaathi only fills values it recognizes; check each value. If a bank form label is missed, add it manually. Do not scan or enter PINs, passwords, CVV, or OTPs.': 'ಪ್ರಶ್ನೆಗೆ ಉತ್ತರಿಸುವಾಗ “ದಾಖಲೆ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ” ಆಯ್ಕೆಮಾಡಿ. Android ನಲ್ಲಿ ಸ್ಕ್ಯಾನರ್ ಪುಟದ ಅಂಚುಗಳನ್ನು ಗುರುತಿಸಿ ನೇರಗೊಳಿಸಿ ಕತ್ತರಿಸುತ್ತದೆ; ಮೊದಲ ಬಾರಿ Google Play ಸೇವೆಯಿಂದ ಸ್ಕ್ಯಾನರ್ ಪಡೆಯಲು ಇಂಟರ್ನೆಟ್ ಬೇಕಾಗಬಹುದು. ಅದು ಲಭ್ಯವಿಲ್ಲದಿದ್ದರೆ FormSaathi ಸಾಮಾನ್ಯ ಕ್ಯಾಮೆರಾ ತೆರೆಯುತ್ತದೆ. OCR ಸಾಧನದಲ್ಲೇ ನಡೆಯುತ್ತದೆ. ಫೋಟೋ ಅಥವಾ PDF ಕೂಡ ಆಯ್ಕೆಮಾಡಬಹುದು. ಗುರುತಿಸಿದ ವಿವರಗಳನ್ನು ಮಾತ್ರ FormSaathi ತುಂಬುತ್ತದೆ; ಪ್ರತಿಯೊಂದನ್ನು ಪರಿಶೀಲಿಸಿ. ಬ್ಯಾಂಕ್ ಫಾರ್ಮ್‌ನ ಲೇಬಲ್ ತಪ್ಪಿದರೆ ಅದನ್ನು ಕೈಯಾರೆ ಸೇರಿಸಿ. PIN, ಪಾಸ್‌ವರ್ಡ್, CVV ಅಥವಾ OTP ಸ್ಕ್ಯಾನ್ ಅಥವಾ ನಮೂದಿಸಬೇಡಿ.',
+  'Choose a photo': 'ಫೋಟೋ ಆಯ್ಕೆಮಾಡಿ',
+  'Choose a PDF or image': 'PDF ಅಥವಾ ಚಿತ್ರ ಆಯ್ಕೆಮಾಡಿ',
+  'Continue without scanning': 'ಸ್ಕ್ಯಾನ್ ಮಾಡದೆ ಮುಂದುವರಿಸಿ',
+  'Use a blank form or slip. Do not scan a card, passbook, PIN, password, CVV, or OTP. Check every suggested field before using it.': 'ಖಾಲಿ ಫಾರ್ಮ್ ಅಥವಾ ಚೀಟಿಯನ್ನು ಬಳಸಿ. ಕಾರ್ಡ್, ಪಾಸ್‌ಬುಕ್, PIN, ಪಾಸ್‌ವರ್ಡ್, CVV ಅಥವಾ OTP ಸ್ಕ್ಯಾನ್ ಮಾಡಬೇಡಿ. ಸೂಚಿಸಿದ ಪ್ರತಿಯೊಂದು ಕ್ಷೇತ್ರವನ್ನೂ ಪರಿಶೀಲಿಸಿ.',
+  'Check the detected form fields': 'ಗುರುತಿಸಿದ ಫಾರ್ಮ್ ಕ್ಷೇತ್ರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ',
+  'OCR can misread printed text. Uncheck anything that is not a blank field on your form.': 'ಸ್ಕ್ಯಾನಿಂಗ್‌ನಲ್ಲಿ ಮುದ್ರಿತ ಪಠ್ಯ ತಪ್ಪಾಗಿ ಓದಬಹುದು. ನಿಮ್ಮ ಫಾರ್ಮ್‌ನ ಖಾಲಿ ಕ್ಷೇತ್ರವಲ್ಲದ ಯಾವುದನ್ನಾದರೂ ಆಯ್ಕೆ ತೆಗೆದುಹಾಕಿ.',
+  'Use selected fields': 'ಆಯ್ದ ಕ್ಷೇತ್ರಗಳನ್ನು ಬಳಸಿ',
+  'Form fields added. Review each answer carefully.': 'ಫಾರ್ಮ್ ಕ್ಷೇತ್ರಗಳನ್ನು ಸೇರಿಸಲಾಗಿದೆ. ಪ್ರತಿಯೊಂದು ಉತ್ತರವನ್ನು ಎಚ್ಚರಿಕೆಯಿಂದ ಪರಿಶೀಲಿಸಿ.',
+  'No form field labels were detected. You can continue without scanning.':
+      'ಫಾರ್ಮ್ ಕ್ಷೇತ್ರಗಳನ್ನು ಗುರುತಿಸಲಾಗಲಿಲ್ಲ. ಸ್ಕ್ಯಾನ್ ಮಾಡದೆ ಮುಂದುವರಿಯಬಹುದು.',
+  'No fields selected. You can continue without scanning.':
+      'ಯಾವುದೇ ಕ್ಷೇತ್ರ ಆಯ್ಕೆಮಾಡಿಲ್ಲ. ಸ್ಕ್ಯಾನ್ ಮಾಡದೆ ಮುಂದುವರಿಯಬಹುದು.',
+  'Reading form…': 'ಫಾರ್ಮ್ ಓದಲಾಗುತ್ತಿದೆ…',
+  'Visit planning & online steps': 'ಭೇಟಿ ಯೋಜನೆ ಮತ್ತು ಆನ್‌ಲೈನ್ ಹಂತಗಳು',
+  'Choose a sample visit time, save a demo token, or prepare for an official portal.': 'ಮಾದರಿ ಭೇಟಿ ಸಮಯ ಆಯ್ಕೆಮಾಡಿ, ಡೆಮೊ ಟೋಕನ್ ಉಳಿಸಿ ಅಥವಾ ಅಧಿಕೃತ ಪೋರ್ಟಲ್‌ಗೆ ಸಿದ್ಧರಾಗಿ.',
+  'Plan your visit or prepare for an official online service.':
+      'ನಿಮ್ಮ ಭೇಟಿಯನ್ನು ಯೋಜಿಸಿ ಅಥವಾ ಅಧಿಕೃತ ಆನ್‌ಲೈನ್ ಸೇವೆಗೆ ಸಿದ್ಧರಾಗಿ.',
+  'Slots & tokens': 'ಸಮಯ ಮತ್ತು ಟೋಕನ್‌ಗಳು',
+  'Online verification': 'ಆನ್‌ಲೈನ್ ಪರಿಶೀಲನೆ',
+  'Prototype slots only': 'ಮಾದರಿ ಸಮಯಗಳು ಮಾತ್ರ',
+  'Banks and government offices must connect their official appointment system before real availability or counter tokens can be shown. These sample slots are saved only on this device.': 'ನೈಜ ಲಭ್ಯತೆ ಅಥವಾ ಕೌಂಟರ್ ಟೋಕನ್ ತೋರಿಸಲು ಬ್ಯಾಂಕ್ ಅಥವಾ ಸರ್ಕಾರಿ ಕಚೇರಿಯ ಅಧಿಕೃತ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ವ್ಯವಸ್ಥೆ ಸಂಪರ್ಕಿಸಬೇಕು. ಈ ಮಾದರಿ ಸಮಯಗಳು ಈ ಸಾಧನದಲ್ಲಷ್ಟೇ ಉಳಿಯುತ್ತವೆ.',
+  'Service provider': 'ಸೇವಾ ಸಂಸ್ಥೆ',
+  'Government service center': 'ಸರ್ಕಾರಿ ಸೇವಾ ಕೇಂದ್ರ',
+  'What do you need to do?': 'ನಿಮಗೆ ಯಾವ ಸೇವೆ ಬೇಕು?',
+  'Account opening': 'ಖಾತೆ ತೆರೆಯುವುದು',
+  'Cash deposit': 'ನಗದು ಠೇವಣಿ',
+  'Cash withdrawal': 'ನಗದು ಹಿಂಪಡೆಯುವುದು',
+  'NEFT / RTGS / IMPS': 'NEFT / RTGS / IMPS',
+  'Loan enquiry': 'ಸಾಲ ವಿಚಾರಣೆ',
+  'Other bank service': 'ಇತರೆ ಬ್ಯಾಂಕ್ ಸೇವೆ',
+  'Certificate or government form': 'ಪ್ರಮಾಣಪತ್ರ ಅಥವಾ ಸರ್ಕಾರಿ ಫಾರ್ಮ್',
+  'Aadhaar enrolment or update': 'ಆಧಾರ್ ನೋಂದಣಿ ಅಥವಾ ನವೀಕರಣ',
+  'Application document check': 'ಅರ್ಜಿ ದಾಖಲೆ ಪರಿಶೀಲನೆ',
+  'Other government service': 'ಇತರೆ ಸರ್ಕಾರಿ ಸೇವೆ',
+  'Bank or office name': 'ಬ್ಯಾಂಕ್ ಅಥವಾ ಕಚೇರಿ ಹೆಸರು',
+  'Area or branch location': 'ಪ್ರದೇಶ ಅಥವಾ ಶಾಖೆಯ ಸ್ಥಳ',
+  'Choose visit date': 'ಭೇಟಿ ದಿನಾಂಕ ಆಯ್ಕೆಮಾಡಿ',
+  'Choose a sample time': 'ಮಾದರಿ ಸಮಯ ಆಯ್ಕೆಮಾಡಿ',
+  'Save visit plan and demo token': 'ಭೇಟಿ ಯೋಜನೆ ಮತ್ತು ಡೆಮೊ ಟೋಕನ್ ಉಳಿಸಿ',
+  'Saved visit plans': 'ಉಳಿಸಿದ ಭೇಟಿ ಯೋಜನೆಗಳು',
+  'Your saved visit plans will appear here.':
+      'ನಿಮ್ಮ ಉಳಿಸಿದ ಭೇಟಿ ಯೋಜನೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.',
+  'Visit plan saved': 'ಭೇಟಿ ಯೋಜನೆ ಉಳಿಸಲಾಗಿದೆ',
+  'Preparation token': 'ಸಿದ್ಧತಾ ಟೋಕನ್',
+  'This is a FormSaathi demo token only. It does not reserve a real slot or give queue priority.': 'ಇದು FormSaathi ಡೆಮೊ ಟೋಕನ್ ಮಾತ್ರ. ನೈಜ ಸಮಯವನ್ನು ಕಾಯ್ದಿರಿಸುವುದಿಲ್ಲ ಅಥವಾ ಸರದಿ ಆದ್ಯತೆ ನೀಡುವುದಿಲ್ಲ.',
+  'Demo token only — not an official queue token.':
+      'ಡೆಮೊ ಟೋಕನ್ ಮಾತ್ರ — ಅಧಿಕೃತ ಸರದಿ ಟೋಕನ್ ಅಲ್ಲ.',
+  'Online checks need official systems':
+      'ಆನ್‌ಲೈನ್ ಪರಿಶೀಲನೆಗೆ ಅಧಿಕೃತ ವ್ಯವಸ್ಥೆ ಅಗತ್ಯ',
+  'FormSaathi can prepare your checklist and open an official portal. Only that bank or government portal can verify identity or accept an application. Some services still require originals, biometrics, a signature, or an in-person visit.': 'FormSaathi ದಾಖಲೆ ಪಟ್ಟಿಯನ್ನು ಸಿದ್ಧಪಡಿಸಿ ಅಧಿಕೃತ ಪೋರ್ಟಲ್ ತೆರೆಯಬಹುದು. ಗುರುತನ್ನು ಪರಿಶೀಲಿಸಲು ಅಥವಾ ಅರ್ಜಿ ಸ್ವೀಕರಿಸಲು ಆ ಬ್ಯಾಂಕ್ ಅಥವಾ ಸರ್ಕಾರಿ ಪೋರ್ಟಲ್ ಮಾತ್ರ ಸಾಧ್ಯ. ಕೆಲವು ಸೇವೆಗಳಿಗೆ ಮೂಲ ದಾಖಲೆ, ಬಯೋಮೆಟ್ರಿಕ್, ಸಹಿ ಅಥವಾ ನೇರ ಭೇಟಿ ಬೇಕಾಗುತ್ತದೆ.',
+  'Choose a government service': 'ಸರ್ಕಾರಿ ಸೇವೆ ಆಯ್ಕೆಮಾಡಿ',
+  'Prepare these documents': 'ಈ ದಾಖಲೆಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಿ',
+  'I completed the step on the official portal':
+      'ಅಧಿಕೃತ ಪೋರ್ಟಲ್‌ನಲ್ಲಿ ಹಂತ ಪೂರ್ಣಗೊಳಿಸಿದ್ದೇನೆ',
+  'This is your own progress note. FormSaathi cannot see or confirm the portal result.': 'ಇದು ನಿಮ್ಮ ಪ್ರಗತಿ ಟಿಪ್ಪಣಿ ಮಾತ್ರ. FormSaathi ಪೋರ್ಟಲ್ ಫಲಿತಾಂಶವನ್ನು ನೋಡಲು ಅಥವಾ ಖಚಿತಪಡಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ.',
+  'For bank verification, use your bank’s official app or website. FormSaathi never asks for your OTP, PIN, CVV, or password.': 'ಬ್ಯಾಂಕ್ ಪರಿಶೀಲನೆಗೆ ನಿಮ್ಮ ಬ್ಯಾಂಕ್‌ನ ಅಧಿಕೃತ ಆಪ್ ಅಥವಾ ವೆಬ್‌ಸೈಟ್ ಬಳಸಿ. FormSaathi ಎಂದಿಗೂ OTP, PIN, CVV ಅಥವಾ ಪಾಸ್‌ವರ್ಡ್ ಕೇಳುವುದಿಲ್ಲ.',
+  'Portal link copied. Open it in your browser.':
+      'ಪೋರ್ಟಲ್ ಲಿಂಕ್ ನಕಲಿಸಲಾಗಿದೆ. ಅದನ್ನು ಬ್ರೌಸರ್‌ನಲ್ಲಿ ತೆರೆಯಿರಿ.',
+  'Enter the institution and area first.': 'ಮೊದಲು ಸಂಸ್ಥೆ ಮತ್ತು ಪ್ರದೇಶ ನಮೂದಿಸಿ.',
+  'Remove plan': 'ಯೋಜನೆ ತೆಗೆದುಹಾಕಿ',
+  'The photo was readable, but no supported details were recognized. Try a clearer, closer photo or enter the answer manually.': 'ಫೋಟೋ ಓದಬಹುದಾಗಿತ್ತು, ಆದರೆ ಬೆಂಬಲಿತ ವಿವರಗಳು ಗುರುತಿಸಲಿಲ್ಲ. ಸ್ಪಷ್ಟವಾದ ಹತ್ತಿರದ ಫೋಟೋ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಉತ್ತರವನ್ನು ಕೈಯಾರೆ ನಮೂದಿಸಿ.',
+  'The enhanced scanner is unavailable right now. Opening the regular camera instead.':
+      'ಸುಧಾರಿತ ಸ್ಕ್ಯಾನರ್ ಈಗ ಲಭ್ಯವಿಲ್ಲ. ಸಾಮಾನ್ಯ ಕ್ಯಾಮೆರಾವನ್ನು ತೆರೆಯಲಾಗುತ್ತಿದೆ.',
+  'Text was recognized, but it did not match a question in this form. Please enter the answer manually.': 'ಪಠ್ಯವನ್ನು ಗುರುತಿಸಲಾಗಿದೆ, ಆದರೆ ಈ ಫಾರ್ಮ್‌ನ ಪ್ರಶ್ನೆಗೆ ಹೊಂದಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಕೈಯಾರೆ ನಮೂದಿಸಿ.',
+  'Scan complete. Please verify the filled answers.':
+      'ಸ್ಕ್ಯಾನ್ ಪೂರ್ಣಗೊಂಡಿದೆ. ತುಂಬಿದ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  'Text read from the scan:': 'ಸ್ಕ್ಯಾನ್‌ನಿಂದ ಓದಿದ ಪಠ್ಯ:',
+  'Add a field label if the scan missed it. Put one label on each line.': 'ಸ್ಕ್ಯಾನ್‌ನಲ್ಲಿ ತಪ್ಪಿದ ಕ್ಷೇತ್ರದ ಹೆಸರನ್ನು ಸೇರಿಸಿ. ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ ಒಂದು ಹೆಸರು ಬರೆಯಿರಿ.',
+  'For example: Account number': 'ಉದಾಹರಣೆ: ಖಾತೆ ಸಂಖ್ಯೆ',
+  'Staff demo': 'ಸಿಬ್ಬಂದಿ ಡೆಮೊ',
+  'Staff demo access': 'ಸಿಬ್ಬಂದಿ ಡೆಮೊ ಪ್ರವೇಶ',
+  'Demo access only. This is not an employee account.':
+      'ಡೆಮೊ ಪ್ರವೇಶ ಮಾತ್ರ. ಇದು ಉದ್ಯೋಗಿಯ ನಿಜವಾದ ಖಾತೆಯಲ್ಲ.',
+  'Demo staff ID': 'ಡೆಮೊ ಸಿಬ್ಬಂದಿ ಐಡಿ',
+  'Demo access code': 'ಡೆಮೊ ಪ್ರವೇಶ ಕೋಡ್',
+  'Demo ID': 'ಡೆಮೊ ಐಡಿ',
+  'Code': 'ಕೋಡ್',
+  'Enter demo staff mode': 'ಸಿಬ್ಬಂದಿ ಡೆಮೊಗೆ ಪ್ರವೇಶಿಸಿ',
+  'Demo login did not match. Try the sample ID and code.':
+      'ಡೆಮೊ ಲಾಗಿನ್ ಹೊಂದಲಿಲ್ಲ. ಮಾದರಿ ಐಡಿ ಮತ್ತು ಕೋಡ್ ಪ್ರಯತ್ನಿಸಿ.',
+  'Staff demo desk': 'ಸಿಬ್ಬಂದಿ ಡೆಮೊ ಕೌಂಟರ್',
+  'Publish slots for the customer view, then follow each demo token from booking to counter service. This staff board is stored on this device only.': 'ಗ್ರಾಹಕರ ವೀಕ್ಷಣೆಗೆ ಸಮಯಗಳನ್ನು ಪ್ರಕಟಿಸಿ; ಪ್ರತಿ ಡೆಮೊ ಟೋಕನ್ ಅನ್ನು ಕಾಯ್ದಿರಿಸುವಿಕೆಯಿಂದ ಕೌಂಟರ್ ಸೇವೆಯವರೆಗೆ ಗಮನಿಸಿ. ಈ ಸಿಬ್ಬಂದಿ ಫಲಕ ಈ ಸಾಧನದಲ್ಲಷ್ಟೇ ಉಳಿಯುತ್ತದೆ.',
+  'Publish a visit slot': 'ಭೇಟಿ ಸಮಯ ಪ್ರಕಟಿಸಿ',
+  'Service': 'ಸೇವೆ',
+  'Slot date': 'ಸಮಯದ ದಿನಾಂಕ',
+  'Choose time': 'ಸಮಯ ಆಯ್ಕೆಮಾಡಿ',
+  'Counter': 'ಕೌಂಟರ್',
+  'Places': 'ಸ್ಥಾನಗಳು',
+  'Publish demo slot': 'ಡೆಮೊ ಸಮಯ ಪ್ರಕಟಿಸಿ',
+  'Published slots': 'ಪ್ರಕಟಿಸಿದ ಸಮಯಗಳು',
+  'No demo slots published yet.': 'ಇನ್ನೂ ಡೆಮೊ ಸಮಯ ಪ್ರಕಟಿಸಿಲ್ಲ.',
+  'Token queue': 'ಟೋಕನ್ ಸರದಿ',
+  'open': 'ತೆರೆದಿವೆ',
+  'Customer bookings will appear here.':
+      'ಗ್ರಾಹಕರ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ.',
+  'Exit staff demo mode': 'ಸಿಬ್ಬಂದಿ ಡೆಮೊದಿಂದ ನಿರ್ಗಮಿಸಿ',
+  'Enter an office, area and a capacity from 1 to 200.':
+      'ಕಚೇರಿ, ಪ್ರದೇಶ ಮತ್ತು 1 ರಿಂದ 200 ರವರೆಗಿನ ಸಾಮರ್ಥ್ಯ ನಮೂದಿಸಿ.',
+  'Demo slot published for customer view.':
+      'ಗ್ರಾಹಕರ ವೀಕ್ಷಣೆಗೆ ಡೆಮೊ ಸಮಯ ಪ್ರಕಟಿಸಲಾಗಿದೆ.',
+  'Remove slot': 'ಸಮಯ ತೆಗೆದುಹಾಕಿ',
+  'places left': 'ಸ್ಥಾನಗಳು ಉಳಿದಿವೆ',
+  'Book this demo slot': 'ಈ ಡೆಮೊ ಸಮಯ ಕಾಯ್ದಿರಿಸಿ',
+  'Demo booking board': 'ಡೆಮೊ ಕಾಯ್ದಿರಿಸುವಿಕೆ ಫಲಕ',
+  'Slots published in Staff demo mode appear here on this device. A real booking needs the institution’s approved appointment system.': 'ಸಿಬ್ಬಂದಿ ಡೆಮೊದಲ್ಲಿ ಪ್ರಕಟಿಸಿದ ಸಮಯಗಳು ಈ ಸಾಧನದಲ್ಲಿ ಇಲ್ಲಿ ಕಾಣಿಸುತ್ತವೆ. ನೈಜ ಕಾಯ್ದಿರಿಸುವಿಕೆಗೆ ಸಂಸ್ಥೆಯ ಅನುಮೋದಿತ ಅಪಾಯಿಂಟ್‌ಮೆಂಟ್ ವ್ಯವಸ್ಥೆ ಅಗತ್ಯ.',
+  'Slots published by demo staff': 'ಡೆಮೊ ಸಿಬ್ಬಂದಿ ಪ್ರಕಟಿಸಿದ ಸಮಯಗಳು',
+  'No open slots for this service and date. Staff can publish a demo slot.': 'ಈ ಸೇವೆ ಮತ್ತು ದಿನಾಂಕಕ್ಕೆ ತೆರೆದ ಸಮಯಗಳಿಲ್ಲ. ಸಿಬ್ಬಂದಿ ಡೆಮೊ ಸಮಯ ಪ್ರಕಟಿಸಬಹುದು.',
+  'Status': 'ಸ್ಥಿತಿ',
+  'Booked': 'ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ',
+  'Arrived': 'ಬಂದಿದ್ದಾರೆ',
+  'Called to counter': 'ಕೌಂಟರ್‌ಗೆ ಕರೆಯಲಾಗಿದೆ',
+  'Completed': 'ಪೂರ್ಣಗೊಂಡಿದೆ',
+  'Mark customer arrived': 'ಗ್ರಾಹಕರು ಬಂದಿದ್ದಾರೆ ಎಂದು ಗುರುತಿಸಿ',
+  'Call to counter': 'ಕೌಂಟರ್‌ಗೆ ಕರೆ ಮಾಡಿ',
+  'Mark service completed': 'ಸೇವೆ ಪೂರ್ಣವಾಗಿದೆ ಎಂದು ಗುರುತಿಸಿ',
+  'Search institution or area': 'ಸಂಸ್ಥೆ ಅಥವಾ ಪ್ರದೇಶ ಹುಡುಕಿ',
+  'This demo slot is already published.': 'ಈ ಡೆಮೊ ಸಮಯ ಈಗಾಗಲೇ ಪ್ರಕಟಿಸಲಾಗಿದೆ.',
+  'Counter is serving another token.':
+      'ಕೌಂಟರ್‌ನಲ್ಲಿ ಇನ್ನೊಂದು ಟೋಕನ್‌ಗೆ ಸೇವೆ ನೀಡಲಾಗುತ್ತಿದೆ.',
+  'Wait for earlier tokens.': 'ಹಿಂದಿನ ಟೋಕನ್‌ಗಳಿಗಾಗಿ ಕಾಯಿರಿ.',
+  'Will new features appear without updating the app?':
+      'ಆಪ್ ಅಪ್‌ಡೇಟ್ ಮಾಡದೆ ಹೊಸ ವೈಶಿಷ್ಟ್ಯಗಳು ಕಾಣಿಸುತ್ತವೆಯೇ?',
+  'New slots and service information can update from a shared online service once one is connected. New app features and code still need an app update through Google Play or the App Store. This project does not have a bank/government server or store release connection yet.': 'ಹಂಚಿದ ಆನ್‌ಲೈನ್ ಸೇವೆ ಸಂಪರ್ಕಿಸಿದ ನಂತರ ಹೊಸ ಸಮಯಗಳು ಮತ್ತು ಸೇವಾ ಮಾಹಿತಿ ಅಪ್‌ಡೇಟ್ ಆಗಬಹುದು. ಹೊಸ ವೈಶಿಷ್ಟ್ಯಗಳು ಮತ್ತು ಕೋಡ್‌ಗೆ Google Play ಅಥವಾ App Store ಮೂಲಕ ಆಪ್ ಅಪ್‌ಡೇಟ್ ಬೇಕು. ಈ ಪ್ರಾಜೆಕ್ಟ್‌ಗೆ ಇನ್ನೂ ಬ್ಯಾಂಕ್/ಸರ್ಕಾರಿ ಸರ್ವರ್ ಅಥವಾ ಸ್ಟೋರ್ ಬಿಡುಗಡೆ ಸಂಪರ್ಕವಿಲ್ಲ.',
   'Choose or enter a bank and branch':
       'ಬ್ಯಾಂಕ್ ಮತ್ತು ಶಾಖೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ನಮೂದಿಸಿ',
   'Select your bank and branch from the Karnataka list, or enter them manually.': 'ಕರ್ನಾಟಕ ಪಟ್ಟಿಯಿಂದ ಬ್ಯಾಂಕ್ ಮತ್ತು ಶಾಖೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ ಅಥವಾ ಕೈಯಾರೆ ನಮೂದಿಸಿ.',
@@ -492,7 +644,6 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Enter the date as DD/MM/YYYY.': 'ದಿನಾಂಕವನ್ನು DD/MM/YYYY ರೂಪದಲ್ಲಿ ನಮೂದಿಸಿ.',
   'Question': 'ಪ್ರಶ್ನೆ',
 
-
   // Accessibility & System
   'Accessibility': 'ಪ್ರವೇಶಿಸುವಿಕೆ',
   'Accessibility Settings': 'ಪ್ರವೇಶಿಸುವಿಕೆ ಸೆಟ್ಟಿಂಗ್‌ಗಳು',
@@ -501,14 +652,17 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Large (125%)': 'ದೊಡ್ಡದು (125%)',
   'Extra Large (150%)': 'ಅತ್ಯಂತ ದೊಡ್ಡದು (150%)',
   'High Contrast Mode': 'ಹೆಚ್ಚಿನ ಕಾಂಟ್ರಾಸ್ಟ್ ಮೋಡ್',
-  'Easier to read with dark text and sharp outlines': 'ಗಾಢವಾದ ಪಠ್ಯ ಮತ್ತು ಸ್ಪಷ್ಟ ಬಾಹ್ಯರೇಖೆಗಳೊಂದಿಗೆ ಓದಲು ಸುಲಭ',
+  'Easier to read with dark text and sharp outlines':
+      'ಗಾಢವಾದ ಪಠ್ಯ ಮತ್ತು ಸ್ಪಷ್ಟ ಬಾಹ್ಯರೇಖೆಗಳೊಂದಿಗೆ ಓದಲು ಸುಲಭ',
   'Auto-read Questions Aloud': 'ಪ್ರಶ್ನೆಗಳನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಗಟ್ಟಿಯಾಗಿ ಓದಿ',
-  'Automatically speak question text when arriving on each step': 'ಪ್ರತಿ ಹಂತಕ್ಕೆ ಬಂದಾಗ ಪ್ರಶ್ನೆಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಧ್ವನಿಯಲ್ಲಿ ಓದಿ',
+  'Automatically speak question text when arriving on each step':
+      'ಪ್ರತಿ ಹಂತಕ್ಕೆ ಬಂದಾಗ ಪ್ರಶ್ನೆಯನ್ನು ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಧ್ವನಿಯಲ್ಲಿ ಓದಿ',
   'Close': 'ಮುಚ್ಚಿ',
   'Save and Apply': 'ಉಳಿಸಿ ಮತ್ತು ಅನ್ವಯಿಸಿ',
 
   // Guardrails & Trust Banners
-  'Draft Only — Not an Official Submission or Eligibility Guarantee': 'ಕರಡು ಪ್ರತಿ ಮಾತ್ರ — ಇದು ಅಧಿಕೃತ ಸಲ್ಲಿಕೆ ಅಥವಾ ಅರ್ಹತೆಯ ಖಾತರಿಯಲ್ಲ',
+  'Draft Only — Not an Official Submission or Eligibility Guarantee':
+      'ಕರಡು ಪ್ರತಿ ಮಾತ್ರ — ಇದು ಅಧಿಕೃತ ಸಲ್ಲಿಕೆ ಅಥವಾ ಅರ್ಹತೆಯ ಖಾತರಿಯಲ್ಲ',
   'Official Source:': 'ಅಧಿಕೃತ ಮೂಲ:',
   'Last checked:': 'ಕೊನೆಯದಾಗಿ ಪರಿಶೀಲಿಸಿದ ದಿನಾಂಕ:',
   'Form Overview': 'ಫಾರ್ಮ್ ಪರಿಶೀಲನೆ',
@@ -533,7 +687,8 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Karnataka Public Services': 'ಕರ್ನಾಟಕ ಸಾರ್ವಜನಿಕ ಸೇವೆಗಳು',
   'Banking': 'ಬ್ಯಾಂಕಿಂಗ್',
   'All Services': 'ಎಲ್ಲಾ ಸೇವೆಗಳು',
-  'Seva Sindhu - Caste & Income Certificate': 'ಸೇವಾ ಸಿಂಧು - ಜಾತಿ ಮತ್ತು ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ',
+  'Seva Sindhu - Caste & Income Certificate':
+      'ಸೇವಾ ಸಿಂಧು - ಜಾತಿ ಮತ್ತು ಆದಾಯ ಪ್ರಮಾಣಪತ್ರ',
   'Official Karnataka Revenue Department certificate for scholarships, welfare schemes, and reservations.': 'ವಿದ್ಯಾರ್ಥಿವೇತನ, ಕಲ್ಯಾಣ ಯೋಜನೆಗಳು ಮತ್ತು ಮೀಸಲಾತಿಗಾಗಿ ಕರ್ನಾಟಕ ಕಂದಾಯ ಇಲಾಖೆಯ ಅಧಿಕೃತ ಪ್ರಮಾಣಪತ್ರ.',
   'Applicant full name': 'ಅರ್ಜಿದಾರರ ಪೂರ್ಣ ಹೆಸರು',
   'Aadhaar number': 'ಆಧಾರ್ ಸಂಖ್ಯೆ',
@@ -567,7 +722,6 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Your friendly bilingual assistant for banking and public-service forms in Karnataka': 'ಕರ್ನಾಟಕದ ಬ್ಯಾಂಕಿಂಗ್ ಮತ್ತು ಸಾರ್ವಜನಿಕ ಸೇವಾ ಫಾರ್ಮ್‌ಗಳಿಗಾಗಿ ನಿಮ್ಮ ಆಪ್ತ ದ್ವಿಭಾಷಾ ಸಹಾಯಕ',
   'Choose your preferred language': 'ನಿಮ್ಮ ಆದ್ಯತೆಯ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ',
   'Get Started': 'ಪ್ರಾರಂಭಿಸಿ',
-
 };
 
 // Backward-compatible alias
@@ -579,7 +733,6 @@ const FormDocumentItem commonIdentity = FormDocumentItem(
   note: 'Accepted documents vary by bank and service.',
 );
 
-
 /// Comprehensive catalogue of forms (Banking + Karnataka Public Services).
 final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
   // 1. BANK ACCOUNT OPENING FORM
@@ -587,9 +740,11 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     id: 'bank_savings_account',
     title: 'Open a savings account',
     category: 'Banking',
-    summary: 'Apply for a new savings bank account with branch and KYC details.',
+    summary:
+        'Apply for a new savings bank account with branch and KYC details.',
     icon: Icons.account_balance_rounded,
-    officialSourceUrl: 'https://rbi.org.in/Scripts/BS_ViewMasCirculardetails.aspx?id=12053',
+    officialSourceUrl:
+        'https://rbi.org.in/Scripts/BS_ViewMasCirculardetails.aspx?id=12053',
     lastCheckedDate: 'November 2026',
     isPublicService: false,
     fields: [
@@ -605,7 +760,8 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
       ),
       FormFieldItem(
         label: 'Full name',
-        help: 'Write your name exactly as it appears on your identity document.',
+        help:
+            'Write your name exactly as it appears on your identity document.',
         hint: 'e.g. Asha Kumar',
         example: 'e.g. Asha Kumar',
         validationRules: [
@@ -660,9 +816,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         help: 'Permanent Account Number issued by Income Tax Dept (if available).',
         hint: 'e.g. ABCDE1234F',
         example: 'ABCDE1234F',
-        validationRules: [
-          FormValidationRule(type: FormValidationType.pan),
-        ],
+        validationRules: [FormValidationRule(type: FormValidationType.pan)],
       ),
       FormFieldItem(
         label: 'Aadhaar number',
@@ -670,9 +824,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: '12-digit Aadhaar',
         example: '123456789012',
         keyboardType: TextInputType.number,
-        validationRules: [
-          FormValidationRule(type: FormValidationType.aadhaar),
-        ],
+        validationRules: [FormValidationRule(type: FormValidationType.aadhaar)],
       ),
       FormFieldItem(
         label: 'Account type requested',
@@ -758,7 +910,8 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
       ),
       FormFieldItem(
         label: 'Ration card number',
-        help: 'Food & Civil Supplies Ration Card (Ahaara RC) number or Voter ID.',
+        help:
+            'Food & Civil Supplies Ration Card (Ahaara RC) number or Voter ID.',
         hint: 'e.g. 100234567890',
         example: '100234567890',
         validationRules: [
@@ -926,14 +1079,18 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Account holder name',
         help: 'Name of the person or entity holding the account.',
         hint: 'e.g. Ramesh Kumar',
         example: 'Ramesh Kumar',
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Deposit amount (INR)',
@@ -984,14 +1141,18 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Account holder name',
         help: 'Your full name as registered in the bank.',
         hint: 'e.g. Asha Kumar',
         example: 'Asha Kumar',
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Withdrawal amount (INR)',
@@ -1030,7 +1191,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         help: 'Your full legal name.',
         hint: 'e.g. Suresh Kumar',
         example: 'Suresh Kumar',
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Monthly net income (INR)',
@@ -1097,7 +1260,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         help: 'Name to be printed on the credit card.',
         hint: 'e.g. Priyadarshini M',
         example: 'Priyadarshini M',
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'PAN card number',
@@ -1147,7 +1312,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Number of cheque leaves',
@@ -1155,12 +1322,12 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'e.g. 25 leaves',
         example: '25 leaves',
         options: ['25 leaves', '50 leaves', '100 leaves'],
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
     ],
-    documents: [
-      commonIdentity,
-    ],
+    documents: [commonIdentity],
   ),
 
   FormCatalogueItem(
@@ -1178,7 +1345,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Old mobile number',
@@ -1186,9 +1355,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: '10-digit number',
         example: '9876543210',
         keyboardType: TextInputType.phone,
-        validationRules: [
-          FormValidationRule(type: FormValidationType.phone),
-        ],
+        validationRules: [FormValidationRule(type: FormValidationType.phone)],
       ),
       FormFieldItem(
         label: 'New mobile number',
@@ -1228,7 +1395,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'New residential address',
@@ -1236,7 +1405,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Street, area, city, state',
         example: 'Flat 302, Green Meadows, JP Nagar, Bengaluru',
         keyboardType: TextInputType.streetAddress,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'PIN code',
@@ -1276,7 +1447,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Deposit amount (INR)',
@@ -1294,20 +1467,27 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         help: 'Duration for which you want to deposit.',
         hint: 'e.g. 1 Year (12 Months)',
         example: '1 Year (12 Months)',
-        options: ['6 Months', '1 Year (12 Months)', '2 Years', '3 Years', '5 Years (Tax Saver)'],
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        options: [
+          '6 Months',
+          '1 Year (12 Months)',
+          '2 Years',
+          '3 Years',
+          '5 Years (Tax Saver)',
+        ],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
     ],
-    documents: [
-      commonIdentity,
-    ],
+    documents: [commonIdentity],
   ),
 
   FormCatalogueItem(
     id: 'close_bank_account',
     title: 'Close a bank account',
     category: 'Banking',
-    summary: 'Request formal closure of your bank account and transfer of balance.',
+    summary:
+        'Request formal closure of your bank account and transfer of balance.',
     icon: Icons.cancel_rounded,
     officialSourceUrl: 'https://rbi.org.in',
     lastCheckedDate: 'November 2026',
@@ -1318,7 +1498,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: 'Account number',
         example: '12345678901',
         keyboardType: TextInputType.number,
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Reason for closure',
@@ -1331,7 +1513,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
           'Dissatisfied with charges / services',
           'Other reason',
         ],
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
       FormFieldItem(
         label: 'Balance settlement mode',
@@ -1343,7 +1527,9 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
           'Bankers Cheque / Demand Draft',
           'Cash withdrawal at branch (up to bank limit)',
         ],
-        validationRules: [FormValidationRule(type: FormValidationType.required)],
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
       ),
     ],
     documents: [

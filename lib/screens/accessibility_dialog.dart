@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../services/accessibility_service.dart';
 
@@ -32,10 +33,27 @@ class _AccessibilitySettingsDialogState
       listenable: _service,
       builder: (context, _) {
         final isHigh = _service.isHighContrast;
-        final bg = isHigh ? Colors.white : kPaper;
-        final cardColor = isHigh ? const Color(0xFFF0F0F0) : Colors.white;
-        final textCol = isHigh ? Colors.black : kInk;
-        final primary = isHigh ? kHighContrastPrimary : kTeal;
+        final isDark = _service.isDarkMode && !isHigh;
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
 
         return Container(
           decoration: BoxDecoration(
@@ -61,8 +79,11 @@ class _AccessibilitySettingsDialogState
                     header: true,
                     child: Row(
                       children: [
-                        Icon(Icons.accessibility_new_rounded,
-                            color: primary, size: 28),
+                        Icon(
+                          Icons.accessibility_new_rounded,
+                          color: primary,
+                          size: 28,
+                        ),
                         const SizedBox(width: 10),
                         Text(
                           t('Accessibility Settings'),
@@ -107,18 +128,25 @@ class _AccessibilitySettingsDialogState
                       const SizedBox(height: 12),
                       Row(
                         children: [
-                          _buildSizeChip(1.0, isKn ? '೧೦೦% (ಸಾಮಾನ್ಯ)' : '100% (Default)'),
+                          _buildSizeChip(
+                            1.0,
+                            isKn ? '೧೦೦% (ಸಾಮಾನ್ಯ)' : '100% (Default)',
+                          ),
                           const SizedBox(width: 8),
-                          _buildSizeChip(1.25, isKn ? '೧೨೫% (ದೊಡ್ಡದು)' : '125% (Large)'),
+                          _buildSizeChip(
+                            1.25,
+                            isKn ? '೧೨೫% (ದೊಡ್ಡದು)' : '125% (Large)',
+                          ),
                           const SizedBox(width: 8),
-                          _buildSizeChip(1.5, isKn ? '೧೫೦% (ಅತಿ ದೊಡ್ಡ)' : '150% (X-Large)'),
+                          _buildSizeChip(
+                            1.5,
+                            isKn ? '೧೫೦% (ಅತಿ ದೊಡ್ಡ)' : '150% (X-Large)',
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        isKn
-                            ? 'ಮಾದರಿ ಪಠ್ಯ: FormSaathi ನಿಮ್ಮ ಫಾರ್ಮ್ ಸಂಗಾತಿ.'
-                            : 'Sample Text: FormSaathi makes public forms easy.',
+                        isKn ? 'ಮಾದರಿ ಪಠ್ಯ: FormSaathi ನಿಮ್ಮ ಫಾರ್ಮ್ ಸಂಗಾತಿ.' : 'Sample Text: FormSaathi makes public forms easy.',
                         style: TextStyle(
                           fontSize: 14 * _service.textScale,
                           color: textCol,
@@ -130,12 +158,51 @@ class _AccessibilitySettingsDialogState
               ),
               const SizedBox(height: 12),
 
+              Card(
+                color: cardColor,
+                child: SwitchListTile(
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
+                  secondary: Icon(
+                    _service.isDarkMode
+                        ? Icons.dark_mode_rounded
+                        : Icons.light_mode_rounded,
+                    color: primary,
+                  ),
+                  title: Text(
+                    isKn ? 'ಡಾರ್ಕ್ ಮೋಡ್' : 'Dark mode',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15,
+                      color: textCol,
+                    ),
+                  ),
+                  subtitle: Text(
+                    isKn
+                        ? 'ಗಾಢ ಅಥವಾ ಬೆಳಕು ವಿನ್ಯಾಸ ಆಯ್ಕೆಮಾಡಿ'
+                        : 'Choose a darker screen appearance',
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isHigh ? Colors.black87 : kMuted,
+                    ),
+                  ),
+                  value: _service.isDarkMode,
+                  activeThumbColor: primary,
+                  onChanged: (value) => _service.setDarkMode(value),
+                ),
+              ),
+              const SizedBox(height: 12),
+
               // High Contrast Switch
               Card(
                 color: cardColor,
                 child: SwitchListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   title: Text(
                     t('High Contrast Mode'),
                     style: TextStyle(
@@ -146,7 +213,10 @@ class _AccessibilitySettingsDialogState
                   ),
                   subtitle: Text(
                     t('Easier to read with dark text and sharp outlines'),
-                    style: TextStyle(fontSize: 13, color: isHigh ? Colors.black87 : kMuted),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isHigh ? Colors.black87 : kMuted,
+                    ),
                   ),
                   value: _service.isHighContrast,
                   activeThumbColor: primary,
@@ -159,8 +229,10 @@ class _AccessibilitySettingsDialogState
               Card(
                 color: cardColor,
                 child: SwitchListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 4,
+                  ),
                   title: Text(
                     t('Auto-read Questions Aloud'),
                     style: TextStyle(
@@ -170,8 +242,13 @@ class _AccessibilitySettingsDialogState
                     ),
                   ),
                   subtitle: Text(
-                    t('Automatically speak question text when arriving on each step'),
-                    style: TextStyle(fontSize: 13, color: isHigh ? Colors.black87 : kMuted),
+                    t(
+                      'Automatically speak question text when arriving on each step',
+                    ),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isHigh ? Colors.black87 : kMuted,
+                    ),
                   ),
                   value: _service.autoReadQuestions,
                   activeThumbColor: primary,
@@ -207,7 +284,11 @@ class _AccessibilitySettingsDialogState
             style: OutlinedButton.styleFrom(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               backgroundColor: isSelected ? primary : Colors.transparent,
-              foregroundColor: isSelected ? Colors.white : Colors.black87,
+              foregroundColor: isSelected
+                  ? Colors.white
+                  : (_service.isDarkMode && !_service.isHighContrast
+                        ? Colors.white
+                        : Colors.black87),
               side: BorderSide(
                 color: isSelected ? primary : Colors.grey.shade400,
                 width: isSelected ? 2 : 1,

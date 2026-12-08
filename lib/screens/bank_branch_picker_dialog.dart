@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../services/bank_lookup_service.dart';
 
-/// Interactive modal for browsing and selecting Karnataka bank branches.
+/// Search-first picker for selecting a Karnataka bank branch.
 class BankBranchPickerDialog extends StatefulWidget {
   const BankBranchPickerDialog({
     super.key,
@@ -17,17 +18,13 @@ class BankBranchPickerDialog extends StatefulWidget {
     BuildContext context, {
     required List<BankBranchOption> branches,
     String? initialValue,
-  }) {
-    return showModalBottomSheet<BankBranchOption>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => BankBranchPickerDialog(
-        branches: branches,
-        initialValue: initialValue,
-      ),
-    );
-  }
+  }) => showModalBottomSheet<BankBranchOption>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.transparent,
+    builder: (_) =>
+        BankBranchPickerDialog(branches: branches, initialValue: initialValue),
+  );
 
   @override
   State<BankBranchPickerDialog> createState() => _BankBranchPickerDialogState();
@@ -36,17 +33,20 @@ class BankBranchPickerDialog extends StatefulWidget {
 class _BankBranchPickerDialogState extends State<BankBranchPickerDialog> {
   final _searchController = TextEditingController();
   String _query = '';
-  String? _selectedBank;
-  String? _selectedDistrict;
-
-  late final List<String> _banks;
-  late final List<String> _districts;
 
   @override
   void initState() {
     super.initState();
-    _banks = BankLookupService.extractBanks(widget.branches);
-    _districts = BankLookupService.extractDistricts(widget.branches);
+    // If the user is changing a previously selected branch, reopen the list
+    // around that IFSC instead of showing an empty search.
+    final existingIfsc = RegExp(
+      r'IFSC:\s*([A-Za-z0-9]+)',
+      caseSensitive: false,
+    ).firstMatch(widget.initialValue ?? '')?.group(1);
+    if (existingIfsc != null) {
+      _query = existingIfsc.toUpperCase();
+      _searchController.text = _query;
+    }
   }
 
   @override
@@ -55,34 +55,40 @@ class _BankBranchPickerDialogState extends State<BankBranchPickerDialog> {
     super.dispose();
   }
 
+  void _setSearch(String value) {
+    _searchController.value = TextEditingValue(
+      text: value,
+      selection: TextSelection.collapsed(offset: value.length),
+    );
+    setState(() => _query = value);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final filtered = BankLookupService.filterBranches(
+    final filtered = BankLookupService.searchBranches(
       widget.branches,
       query: _query,
-      selectedBank: _selectedBank,
-      selectedDistrict: _selectedDistrict,
     );
+    final quickBankNames = _quickBankNames();
+    final availableHeight = MediaQuery.sizeOf(context).height * 0.88;
 
     return Container(
-      height: MediaQuery.of(context).size.height * 0.88,
+      height: availableHeight,
       decoration: const BoxDecoration(
         color: kPaper,
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
         children: [
-          // Header
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
-                    t('Select bank and branch in Karnataka'),
+                    t('Find your bank branch'),
                     style: const TextStyle(
-                      fontSize: 18,
+                      fontSize: 19,
                       fontWeight: FontWeight.bold,
                       color: kInk,
                     ),
@@ -96,182 +102,236 @@ class _BankBranchPickerDialogState extends State<BankBranchPickerDialog> {
               ],
             ),
           ),
-
-          // Search Field
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 18),
             child: TextField(
               controller: _searchController,
+              autofocus: true,
+              textInputAction: TextInputAction.search,
+              onChanged: (value) => setState(() => _query = value),
               decoration: InputDecoration(
-                hintText: t('Search by bank, branch, city or IFSC...'),
+                hintText: t('Search bank, branch, district or IFSC'),
                 prefixIcon: const Icon(Icons.search_rounded, color: kTeal),
-                suffixIcon: _query.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _query = '');
-                        },
-                      )
-                    : null,
+                suffixIcon: _query.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: t('Clear search'),
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => _setSearch(''),
+                      ),
+                filled: true,
+                fillColor: Colors.white,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
               ),
-              onChanged: (val) => setState(() => _query = val),
             ),
           ),
-          const SizedBox(height: 10),
-
-          // Filters row: Bank and District dropdowns
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                // Bank filter
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _selectedBank,
-                    decoration: InputDecoration(
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      hintText: t('All banks'),
-                      hintStyle: const TextStyle(fontSize: 13),
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: null,
-                        child: Text(t('All banks'),
-                            style: const TextStyle(fontSize: 13)),
-                      ),
-                      ..._banks.map(
-                        (b) => DropdownMenuItem(
-                          value: b,
-                          child: Text(b,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13)),
-                        ),
-                      ),
-                    ],
-                    onChanged: (val) => setState(() => _selectedBank = val),
-                  ),
-                ),
-                const SizedBox(width: 8),
-
-                // District filter
-                Expanded(
-                  child: DropdownButtonFormField<String>(
-                    isExpanded: true,
-                    initialValue: _selectedDistrict,
-                    decoration: InputDecoration(
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      hintText: t('All districts'),
-                      hintStyle: const TextStyle(fontSize: 13),
-                    ),
-                    items: [
-                      DropdownMenuItem(
-                        value: null,
-                        child: Text(t('All districts'),
-                            style: const TextStyle(fontSize: 13)),
-                      ),
-                      ..._districts.map(
-                        (d) => DropdownMenuItem(
-                          value: d,
-                          child: Text(d,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 13)),
-                        ),
-                      ),
-                    ],
-                    onChanged: (val) => setState(() => _selectedDistrict = val),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Count indicator
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Text(
-                  '${filtered.length} ${t('branches found')}',
+          if (widget.branches.isNotEmpty && _query.trim().isEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 4),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  t('Popular banks'),
                   style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
                     color: kMuted,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const Spacer(),
-                if (_selectedBank != null || _selectedDistrict != null || _query.isNotEmpty)
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              child: Wrap(
+                spacing: 7,
+                runSpacing: 4,
+                children: quickBankNames
+                    .map(
+                      (bank) => ActionChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(bank),
+                        onPressed: () => _setSearch(bank),
+                        backgroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0xFFDCE7E3)),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ),
+          ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    widget.branches.isEmpty
+                        ? t('Branch list unavailable')
+                        : _query.trim().isEmpty
+                        ? t(
+                            'Type a bank, branch, city, district or IFSC to search.',
+                          )
+                        : filtered.length == 150
+                        ? t(
+                            'Showing the first 150 matches. Add a district or area to narrow your search.',
+                          )
+                        : '${filtered.length} ${t('matching branches')}',
+                    style: const TextStyle(color: kMuted, fontSize: 12),
+                  ),
+                ),
+                if (_query.isNotEmpty)
                   TextButton(
-                    onPressed: () {
-                      _searchController.clear();
-                      setState(() {
-                        _query = '';
-                        _selectedBank = null;
-                        _selectedDistrict = null;
-                      });
-                    },
-                    child: Text(t('Reset filters'), style: const TextStyle(fontSize: 12)),
+                    onPressed: () => _setSearch(''),
+                    child: Text(t('Clear search')),
                   ),
               ],
             ),
           ),
           const Divider(height: 1),
-
-          // Branches List
           Expanded(
-            child: filtered.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(
-                        t('No matches found. Try another search or enter the branch manually.'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: kMuted),
-                      ),
+            child: widget.branches.isEmpty
+                ? _message(
+                    t(
+                      'Could not load the branch list. Enter the branch manually.',
                     ),
+                    icon: Icons.cloud_off_outlined,
                   )
-                : ListView.builder(
+                : _query.trim().isEmpty
+                ? _message(
+                    t(
+                      'Search for the bank and the area. You can search by district too.',
+                    ),
+                    icon: Icons.travel_explore_rounded,
+                  )
+                : filtered.isEmpty
+                ? _message(
+                    t(
+                      'No matches found. Check the spelling or try the district name.',
+                    ),
+                    icon: Icons.search_off_rounded,
+                  )
+                : ListView.separated(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
                     itemCount: filtered.length,
-                    itemBuilder: (context, idx) {
-                      final b = filtered[idx];
-                      return Semantics(
-                        button: true,
-                        label: '${b.bank}, ${b.branch} branch, ${b.city}, IFSC ${b.ifsc}',
-                        child: Card(
-                          margin: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 4),
-                          elevation: 0.5,
+                    separatorBuilder: (_, _) => const SizedBox(height: 7),
+                    itemBuilder: (context, index) {
+                      final branch = filtered[index];
+                      return Card(
+                        margin: EdgeInsets.zero,
+                        elevation: 0,
+                        color: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: const BorderSide(color: Color(0xFFE3EBE7)),
+                        ),
+                        child: Semantics(
+                          button: true,
+                          label:
+                              '${branch.bank}, ${branch.branch}, ${branch.district}, IFSC ${branch.ifsc}',
                           child: ListTile(
-                            contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16, vertical: 8),
+                            contentPadding: const EdgeInsets.fromLTRB(
+                              14,
+                              5,
+                              8,
+                              5,
+                            ),
                             title: Text(
-                              '${b.bank} - ${b.branch}',
+                              branch.bank,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 15,
                                 color: kInk,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
                               ),
                             ),
-                            subtitle: Text(
-                              '${b.city}, ${b.district}\nIFSC: ${b.ifsc}',
-                              style: const TextStyle(
-                                  fontSize: 13, height: 1.3, color: kMuted),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 3),
+                              child: Text(
+                                '${branch.branch}\n${branch.city}, ${branch.district}  ·  IFSC ${branch.ifsc}',
+                                maxLines: 3,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: kMuted,
+                                  height: 1.35,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
-                            trailing: const Icon(Icons.arrow_forward_ios_rounded,
-                                size: 16, color: kTeal),
-                            onTap: () => Navigator.of(context).pop(b),
+                            trailing: TextButton.icon(
+                              onPressed: () =>
+                                  Navigator.of(context).pop(branch),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: Text(t('Add')),
+                            ),
+                            onTap: () => Navigator.of(context).pop(branch),
                           ),
                         ),
                       );
                     },
                   ),
           ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+              child: Text(
+                t(
+                  'Branch details come from a public IFSC directory. Confirm them with your bank.',
+                ),
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: kMuted, fontSize: 10),
+              ),
+            ),
+          ),
         ],
       ),
     );
   }
+
+  List<String> _quickBankNames() {
+    final allBanks = BankLookupService.extractBanks(widget.branches);
+    const preferred = [
+      'State Bank of India',
+      'Canara Bank',
+      'HDFC Bank',
+      'ICICI Bank',
+      'Bank of Baroda',
+      'Union Bank of India',
+    ];
+    final found = <String>[];
+    for (final wanted in preferred) {
+      for (final bank in allBanks) {
+        if (bank.toLowerCase().contains(wanted.toLowerCase()) &&
+            !found.contains(bank)) {
+          found.add(bank);
+          break;
+        }
+      }
+    }
+    return found;
+  }
+
+  Widget _message(String text, {required IconData icon}) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 38, color: kTeal),
+          const SizedBox(height: 12),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: kMuted, height: 1.45),
+          ),
+        ],
+      ),
+    ),
+  );
 }

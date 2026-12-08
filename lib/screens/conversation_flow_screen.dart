@@ -1,6 +1,10 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
@@ -8,6 +12,9 @@ import '../services/bank_lookup_service.dart';
 import '../services/ocr_service.dart';
 import '../services/storage_service.dart';
 import '../services/voice_service.dart';
+import '../src/document_scanner_stub.dart'
+    if (dart.library.io) '../src/document_scanner_io.dart'
+    as document_scanner;
 import 'bank_branch_picker_dialog.dart';
 import 'draft_review_screen.dart';
 
@@ -30,7 +37,15 @@ class ConversationFlowScreen extends StatefulWidget {
 }
 
 class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
+  static const String _bankFormLabelsKey = '__formsaathi_bank_form_labels';
+  static const String _bankAndBranchLabel = 'Bank and branch';
+  static const String _bankFormChoiceLabel =
+      'Does the bank require a form for this request?';
+  static const String _scanBankFormOption = 'Yes — scan the bank form';
+  static const String _skipBankFormOption = 'No — skip the bank form';
+
   late int _currentIndex;
+  late List<FormFieldItem> _flowFields;
   final Map<String, String> _answers = {};
   final TextEditingController _inputController = TextEditingController();
 
@@ -39,6 +54,7 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
   bool _isListening = false;
   bool _isScanning = false;
+  bool _isScanningBankForm = false;
   String? _currentError;
   bool _showExplanation = false;
   List<BankBranchOption> _karnatakaBranches = [];
@@ -47,9 +63,88 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
   void initState() {
     super.initState();
     _answers.addAll(widget.initialAnswers);
-    _currentIndex = widget.initialIndex.clamp(0, widget.form.fields.length - 1);
+    _flowFields = _buildFlowFields(_savedBankFormLabels());
+    _currentIndex = widget.initialIndex.clamp(0, _flowFields.length - 1);
     _loadCurrentField();
     _loadBranches();
+  }
+
+  List<String> _savedBankFormLabels() {
+    if (widget.form.isPublicService) return const [];
+    try {
+      final decoded = jsonDecode(_answers[_bankFormLabelsKey] ?? '[]');
+      if (decoded is List) {
+        return decoded.map((value) => value.toString()).toList();
+      }
+    } catch (_) {
+      // Old or damaged drafts simply resume without scanned extra fields.
+    }
+    return const [];
+  }
+
+  List<FormFieldItem> _buildFlowFields(List<String> scannedLabels) {
+    final fields = List<FormFieldItem>.of(widget.form.fields);
+    if (widget.form.isPublicService) return fields;
+
+    var branchIndex = fields.indexWhere(
+      (field) => field.label.toLowerCase() == _bankAndBranchLabel.toLowerCase(),
+    );
+    if (branchIndex < 0) {
+      fields.insert(
+        0,
+        const FormFieldItem(
+          label: _bankAndBranchLabel,
+          help: 'Choose the bank and branch where you will complete this request.',
+          hint: 'Search for a bank and branch',
+          validationRules: [
+            FormValidationRule(type: FormValidationType.required),
+          ],
+        ),
+      );
+      branchIndex = 0;
+    }
+
+    var choiceIndex = fields.indexWhere(
+      (field) => field.label == _bankFormChoiceLabel,
+    );
+    if (choiceIndex < 0) {
+      fields.insert(
+        branchIndex + 1,
+        const FormFieldItem(
+          label: _bankFormChoiceLabel,
+          help: 'Some bank requests use an official paper form or slip and others do not. Confirm with the selected branch. If you have the form, scan it so FormSaathi can suggest extra questions.',
+          hint: 'Choose whether you need to scan a bank form',
+          options: [_scanBankFormOption, _skipBankFormOption],
+          validationRules: [
+            FormValidationRule(type: FormValidationType.required),
+          ],
+        ),
+      );
+      choiceIndex = branchIndex + 1;
+    }
+
+    final dynamicFields = scannedLabels
+        .map((label) => label.trim())
+        .where((label) => label.isNotEmpty)
+        .where(
+          (label) => !fields.any(
+            (field) => field.label.toLowerCase() == label.toLowerCase(),
+          ),
+        )
+        .toSet()
+        .map(
+          (label) => FormFieldItem(
+            label: label,
+            help: 'This question was read from your bank form. Check the printed form and ask bank staff if the wording is unclear.',
+            hint: 'Enter the answer requested by the bank form',
+            validationRules: const [],
+          ),
+        )
+        .toList();
+    if (dynamicFields.isNotEmpty) {
+      fields.insertAll(choiceIndex + 1, dynamicFields);
+    }
+    return fields;
   }
 
   Future<void> _loadBranches() async {
@@ -60,7 +155,7 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
   }
 
   void _loadCurrentField() {
-    final field = widget.form.fields[_currentIndex];
+    final field = _flowFields[_currentIndex];
     final existingValue = _answers[field.label] ?? '';
     _inputController.text = existingValue;
     _currentError = null;
@@ -82,7 +177,7 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     super.dispose();
   }
 
-  FormFieldItem get _currentField => widget.form.fields[_currentIndex];
+  FormFieldItem get _currentField => _flowFields[_currentIndex];
 
   void _speakCurrentQuestion() {
     final text = '${t(_currentField.label)}. ${t(_currentField.help)}';
@@ -91,9 +186,8 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       language: appLanguageNotifier.value,
       onMissingVoice: (msg) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(t(msg))),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(t(msg))));
         }
       },
     );
@@ -125,7 +219,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(
-                t('The speech could not be understood. Please try again or type your answer.'),
+                t(
+                  'The speech could not be understood. Please try again or type your answer.',
+                ),
               ),
             ),
           );
@@ -140,9 +236,45 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
   Future<void> _pickImageAndScan(ImageSource source) async {
     try {
+      setState(() => _isScanning = true);
+
+      if (source == ImageSource.camera) {
+        List<Uint8List>? scannedPages;
+        try {
+          scannedPages = await document_scanner.scanDocumentImages();
+        } catch (_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(
+                  t(
+                    'The enhanced scanner is unavailable right now. Opening the regular camera instead.',
+                  ),
+                ),
+              ),
+            );
+          }
+        }
+        if (scannedPages != null) {
+          if (scannedPages.isEmpty) return;
+          final pageTexts = <String>[];
+          for (final page in scannedPages) {
+            final pageText = await OcrService.extractTextFromImage(
+              page,
+              extension: 'jpg',
+              language: appLanguageNotifier.value == 'kn'
+                  ? 'kan+eng'
+                  : 'eng+kan',
+            );
+            if (pageText.trim().isNotEmpty) pageTexts.add(pageText.trim());
+          }
+          await _processOcrOutput(pageTexts.join('\n\n'));
+          return;
+        }
+      }
+
       final picked = await _imagePicker.pickImage(source: source);
       if (picked == null) return;
-      setState(() => _isScanning = true);
 
       final bytes = await picked.readAsBytes();
       final extension = picked.name.split('.').last;
@@ -152,12 +284,16 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
         language: appLanguageNotifier.value == 'kn' ? 'kan+eng' : 'eng+kan',
       );
 
-      _processOcrOutput(text);
-    } catch (_) {
+      await _processOcrOutput(text);
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t('Could not scan the document image.'))),
+          SnackBar(
+            content: Text('${t('Could not scan the document image.')} $error'),
+            duration: const Duration(seconds: 8),
+          ),
         );
+        if (_isScanningBankForm) await _reviewBankFormLabels(const []);
       }
     } finally {
       if (mounted) setState(() => _isScanning = false);
@@ -189,20 +325,28 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
         );
       }
 
-      _processOcrOutput(text);
-    } catch (_) {
+      await _processOcrOutput(text);
+    } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(t('Could not scan document.'))),
+          SnackBar(
+            content: Text('${t('Could not scan document.')} $error'),
+            duration: const Duration(seconds: 8),
+          ),
         );
+        if (_isScanningBankForm) await _reviewBankFormLabels(const []);
       }
     } finally {
       if (mounted) setState(() => _isScanning = false);
     }
   }
 
-  void _processOcrOutput(String recognizedText) {
+  Future<void> _processOcrOutput(String recognizedText) async {
     if (recognizedText.trim().isEmpty) {
+      if (_isScanningBankForm) {
+        await _reviewBankFormLabels(const []);
+        return;
+      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t('No readable text found on the document.'))),
       );
@@ -211,37 +355,341 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
     final extracted = OcrService.extractStructuredFields(recognizedText);
 
-    // If current field is recognized, fill it
-    for (final entry in extracted.entries) {
-      if (entry.key.toLowerCase().contains(_currentField.label.toLowerCase()) ||
-          _currentField.label.toLowerCase().contains(entry.key.toLowerCase())) {
-        _inputController.text = entry.value;
-        _answers[_currentField.label] = entry.value;
-        break;
+    if (_isScanningBankForm) {
+      final labels = OcrService.extractBankFormFieldLabels(recognizedText);
+      if (labels.isEmpty) {
+        await _reviewBankFormLabels(const [], recognizedText: recognizedText);
+        return;
+      }
+      await _reviewBankFormLabels(labels);
+      return;
+    }
+
+    var filledFields = 0;
+
+    // Match common identity-document values to equivalent question wording.
+    for (final field in _flowFields) {
+      for (final entry in extracted.entries) {
+        if (_ocrFieldMatches(field.label, entry.key)) {
+          if (_answers[field.label] != entry.value) {
+            _answers[field.label] = entry.value;
+            filledFields++;
+          }
+        }
       }
     }
 
-    // Auto-populate other matching fields
-    for (final field in widget.form.fields) {
-      for (final entry in extracted.entries) {
-        if (field.label.toLowerCase().contains(entry.key.toLowerCase()) ||
-            entry.key.toLowerCase().contains(field.label.toLowerCase())) {
-          _answers[field.label] = entry.value;
-        }
-      }
+    _inputController.text =
+        _answers[_currentField.label] ?? _inputController.text;
+
+    if (filledFields == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            extracted.isEmpty
+                ? t(
+                    'The photo was readable, but no supported details were recognized. Try a clearer, closer photo or enter the answer manually.',
+                  )
+                : t(
+                    'Text was recognized, but it did not match a question in this form. Please enter the answer manually.',
+                  ),
+          ),
+          duration: const Duration(seconds: 6),
+        ),
+      );
+      return;
     }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          t('Document scanned! Relevant information has been filled in.'),
+          '${t('Scan complete. Please verify the filled answers.')} ($filledFields)',
         ),
       ),
     );
     setState(() {});
   }
 
+  bool _ocrFieldMatches(String fieldLabel, String extractedLabel) {
+    final field = fieldLabel.toLowerCase();
+    final extracted = extractedLabel.toLowerCase();
+    if (field.contains(extracted) || extracted.contains(field)) return true;
+
+    final groups = <Set<String>>[
+      {
+        'name',
+        'full name',
+        'applicant full name',
+        'account holder name',
+        'ಹೆಸರು',
+      },
+      {'mobile number', 'phone number', 'mobile', 'phone', 'ಮೊಬೈಲ್'},
+      {'date of birth', 'dob', 'birth date', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ'},
+      {'address', 'residential address', 'ವಿಳಾಸ'},
+      {'pin code', 'pincode', 'postal code', 'ಪಿನ್ ಕೋಡ್'},
+      {'aadhaar number', 'aadhar number', 'aadhaar', 'ಆಧಾರ್ ಸಂಖ್ಯೆ'},
+      {'pan card number', 'pan number', 'pan'},
+      {'ifsc', 'ifsc code'},
+    ];
+    return groups.any(
+      (group) => group.any(field.contains) && group.any(extracted.contains),
+    );
+  }
+
+  Future<void> _showBankFormScanOptions() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                t('Scan the bank form'),
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t(
+                  'Use a blank form or slip. Do not scan a card, passbook, PIN, password, CVV, or OTP. Check every suggested field before using it.',
+                ),
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(sheetContext, 'camera'),
+                icon: const Icon(Icons.camera_alt_outlined),
+                label: Text(t('Scan document with camera')),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(sheetContext, 'photo'),
+                icon: const Icon(Icons.photo_library_outlined),
+                label: Text(t('Choose a photo')),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => Navigator.pop(sheetContext, 'file'),
+                icon: const Icon(Icons.picture_as_pdf_outlined),
+                label: Text(t('Choose a PDF or image')),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(sheetContext, 'skip'),
+                child: Text(t('Continue without scanning')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (!mounted || choice == null || choice == 'skip') return;
+    _isScanningBankForm = true;
+    if (choice == 'camera') {
+      await _pickImageAndScan(ImageSource.camera);
+    } else if (choice == 'photo') {
+      await _pickImageAndScan(ImageSource.gallery);
+    } else {
+      await _pickFileAndScan();
+    }
+    _isScanningBankForm = false;
+  }
+
+  Future<void> _reviewBankFormLabels(
+    List<String> labels, {
+    String recognizedText = '',
+  }) async {
+    final selected = Set<String>.of(labels);
+    final manualLabelsController = TextEditingController();
+    final confirmed = await showDialog<List<String>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: Text(t('Check the detected form fields')),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t(
+                      'OCR can misread printed text. Uncheck anything that is not a blank field on your form.',
+                    ),
+                  ),
+                  if (recognizedText.trim().isNotEmpty && labels.isEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      t('Text read from the scan:'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 4),
+                    SelectableText(
+                      recognizedText.trim().length > 900
+                          ? recognizedText.trim().substring(0, 900)
+                          : recognizedText.trim(),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  ...labels.map(
+                    (label) => CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: selected.contains(label),
+                      title: Text(label),
+                      controlAffinity: ListTileControlAffinity.leading,
+                      onChanged: (checked) => setDialogState(() {
+                        if (checked == true) {
+                          selected.add(label);
+                        } else {
+                          selected.remove(label);
+                        }
+                      }),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    t(
+                      'Add a field label if the scan missed it. Put one label on each line.',
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  TextField(
+                    controller: manualLabelsController,
+                    minLines: 1,
+                    maxLines: 4,
+                    decoration: InputDecoration(
+                      border: const OutlineInputBorder(),
+                      hintText: t('For example: Account number'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: Text(t('Cancel')),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(dialogContext, selected.toList()),
+              child: Text(t('Use selected fields')),
+            ),
+          ],
+        ),
+      ),
+    );
+    final manualLabels = manualLabelsController.text;
+    manualLabelsController.dispose();
+    if (!mounted || confirmed == null) return;
+    final cleaned = <String>{
+      ...confirmed.map((value) => value.trim()),
+      ...manualLabels.split(RegExp(r'[\r\n]+')).map((value) => value.trim()),
+    }.where((value) => value.isNotEmpty).toList();
+    _answers[_bankFormLabelsKey] = jsonEncode(cleaned);
+    setState(() => _flowFields = _buildFlowFields(cleaned));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          cleaned.isEmpty
+              ? t('No fields selected. You can continue without scanning.')
+              : t('Form fields added. Review each answer carefully.'),
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedBankBranchCard(bool isHigh) {
+    final lines = _inputController.text.split('\n');
+    String detail(String label) {
+      for (final line in lines) {
+        if (line.toLowerCase().startsWith('${label.toLowerCase()}:')) {
+          return line.substring(line.indexOf(':') + 1).trim();
+        }
+      }
+      return '';
+    }
+
+    final bank = detail('Bank');
+    final branch = detail('Branch');
+    final city = detail('City');
+    final district = detail('District');
+    final ifsc = detail('IFSC');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isHigh ? Colors.white : kMint,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(
+          color: isHigh ? Colors.black : const Color(0xFFC9E3DA),
+          width: isHigh ? 1.5 : 1,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(9),
+            decoration: BoxDecoration(
+              color: isHigh ? Colors.black : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              Icons.account_balance_rounded,
+              color: isHigh ? Colors.white : kTeal,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  bank,
+                  style: const TextStyle(
+                    color: kInk,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(branch, style: const TextStyle(color: kInk, fontSize: 13)),
+                const SizedBox(height: 3),
+                Text(
+                  '$city${district.isEmpty ? '' : ', $district'}',
+                  style: const TextStyle(color: kMuted, fontSize: 12),
+                ),
+                if (ifsc.isNotEmpty) ...[
+                  const SizedBox(height: 5),
+                  Text(
+                    'IFSC: $ifsc',
+                    style: const TextStyle(
+                      color: kMuted,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Icon(Icons.check_circle_rounded, color: kTeal, size: 20),
+        ],
+      ),
+    );
+  }
+
   Future<void> _openBranchPicker() async {
+    if (_karnatakaBranches.isEmpty) {
+      final branches = await BankLookupService.loadKarnatakaBranches();
+      if (!mounted) return;
+      setState(() => _karnatakaBranches = branches);
+    }
     final selected = await BankBranchPickerDialog.show(
       context,
       branches: _karnatakaBranches,
@@ -259,8 +707,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
   Future<void> _validateAndProceed({bool isNext = true}) async {
     // 1. First run deterministic sensitive secrets guardrail
-    final secretAlert =
-        SensitiveSecretGuard.detectSecretLeak(_inputController.text);
+    final secretAlert = SensitiveSecretGuard.detectSecretLeak(
+      _inputController.text,
+    );
     if (secretAlert != null) {
       _showSecurityWarningDialog(secretAlert);
       return;
@@ -283,7 +732,7 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     setState(() => _currentError = null);
 
     if (isNext) {
-      if (_currentIndex < widget.form.fields.length - 1) {
+      if (_currentIndex < _flowFields.length - 1) {
         setState(() {
           _currentIndex++;
           _loadCurrentField();
@@ -293,8 +742,8 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(
             builder: (_) => DraftReviewScreen(
-              form: widget.form,
-              answers: _answers,
+              form: widget.form.copyWith(fields: _flowFields),
+              answers: Map<String, String>.of(_answers),
             ),
           ),
         );
@@ -318,7 +767,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
           ],
         ),
         content: Text(
-          t('FormSaathi never asks for passwords, ATM PINs, CVVs, or OTPs. Please remove this sensitive secret immediately.'),
+          t(
+            'FormSaathi never asks for passwords, ATM PINs, CVVs, or OTPs. Please remove this sensitive secret immediately.',
+          ),
           style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
@@ -359,7 +810,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            t('Draft saved to this device. You can resume anytime from My Drafts.'),
+            t(
+              'Draft saved to this device. You can resume anytime from My Drafts.',
+            ),
           ),
         ),
       );
@@ -372,7 +825,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(t('Save Draft Locally?')),
         content: Text(
-          t('Your information will only be stored locally on your device so you can continue later. FormSaathi does not transmit your personal data to any external server. Do you consent to saving this draft?'),
+          t(
+            'Your information will only be stored locally on your device so you can continue later. FormSaathi does not transmit your personal data to any external server. Do you consent to saving this draft?',
+          ),
           style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
@@ -406,12 +861,15 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
         final textCol = isHigh ? Colors.black : kInk;
         final primary = isHigh ? kHighContrastPrimary : kTeal;
 
-        final totalQuestions = widget.form.fields.length;
+        final totalQuestions = _flowFields.length;
         final progress = (_currentIndex + 1) / totalQuestions;
         final isLast = _currentIndex == totalQuestions - 1;
 
-        final isBranchField = _currentField.label == 'Bank and branch' ||
-            _currentField.label.toLowerCase().contains('branch');
+        final isBranchField =
+            _currentField.label == 'Bank and branch' ||
+            _currentField.label.toLowerCase() ==
+                _bankAndBranchLabel.toLowerCase();
+        final hasSelectedBankBranch = _inputController.text.contains('\nIFSC:');
 
         return Scaffold(
           backgroundColor: bg,
@@ -468,7 +926,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                 Expanded(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.symmetric(
-                        horizontal: 20, vertical: 16),
+                      horizontal: 20,
+                      vertical: 16,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -506,7 +966,8 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(12),
                             onTap: () => setState(
-                                () => _showExplanation = !_showExplanation),
+                              () => _showExplanation = !_showExplanation,
+                            ),
                             child: Padding(
                               padding: const EdgeInsets.all(12),
                               child: Column(
@@ -514,8 +975,11 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                 children: [
                                   Row(
                                     children: [
-                                      Icon(Icons.help_outline_rounded,
-                                          color: primary, size: 20),
+                                      Icon(
+                                        Icons.help_outline_rounded,
+                                        color: primary,
+                                        size: 20,
+                                      ),
                                       const SizedBox(width: 8),
                                       Expanded(
                                         child: Text(
@@ -552,7 +1016,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                         style: TextStyle(
                                           fontSize: 12 * a11y.textScale,
                                           fontStyle: FontStyle.italic,
-                                          color: isHigh ? Colors.black87 : kMuted,
+                                          color: isHigh
+                                              ? Colors.black87
+                                              : kMuted,
                                         ),
                                       ),
                                     ],
@@ -577,8 +1043,7 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                           ),
                           const SizedBox(height: 8),
                           ..._currentField.options.map((option) {
-                            final isSelected =
-                                _inputController.text == option;
+                            final isSelected = _inputController.text == option;
                             return Container(
                               margin: const EdgeInsets.only(bottom: 8),
                               child: OutlinedButton(
@@ -590,7 +1055,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                       ? (isHigh ? Colors.white : primary)
                                       : textCol,
                                   side: BorderSide(
-                                    color: isSelected ? primary : Colors.grey.shade400,
+                                    color: isSelected
+                                        ? primary
+                                        : Colors.grey.shade400,
                                     width: isSelected ? 2 : 1,
                                   ),
                                   alignment: Alignment.centerLeft,
@@ -599,6 +1066,12 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                   setState(() {
                                     _inputController.text = option;
                                     _answers[_currentField.label] = option;
+                                    if (_currentField.label ==
+                                            _bankFormChoiceLabel &&
+                                        option == _skipBankFormOption) {
+                                      _answers[_bankFormLabelsKey] = '[]';
+                                      _flowFields = _buildFlowFields(const []);
+                                    }
                                     _currentError = null;
                                   });
                                 },
@@ -614,32 +1087,66 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                               ),
                             );
                           }),
+                          if (_currentField.label == _bankFormChoiceLabel &&
+                              _inputController.text == _scanBankFormOption) ...[
+                            const SizedBox(height: 4),
+                            OutlinedButton.icon(
+                              onPressed: _isScanning
+                                  ? null
+                                  : _showBankFormScanOptions,
+                              icon: _isScanning
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(Icons.document_scanner_outlined),
+                              label: Text(
+                                t(
+                                  _isScanning
+                                      ? 'Reading form…'
+                                      : 'Scan the bank form',
+                                ),
+                              ),
+                            ),
+                          ],
                         ] else if (isBranchField) ...[
-                          // Bank Branch Picker Button
+                          if (hasSelectedBankBranch) ...[
+                            _selectedBankBranchCard(isHigh),
+                            const SizedBox(height: 8),
+                          ] else ...[
+                            TextField(
+                              controller: _inputController,
+                              maxLines: 2,
+                              decoration: InputDecoration(
+                                hintText: t(_currentField.hint),
+                                prefixIcon: const Icon(
+                                  Icons.edit_location_alt_outlined,
+                                ),
+                              ),
+                              onChanged: (val) {
+                                _answers[_currentField.label] = val;
+                                if (_currentError != null) {
+                                  setState(() => _currentError = null);
+                                }
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                          ],
                           OutlinedButton.icon(
-                            icon: Icon(Icons.account_balance_rounded,
-                                color: primary),
+                            icon: Icon(
+                              Icons.account_balance_rounded,
+                              color: primary,
+                            ),
                             label: Text(
-                              _inputController.text.isEmpty
-                                  ? t('Choose from Karnataka Bank Branch list')
-                                  : t('Change selected bank branch'),
+                              hasSelectedBankBranch
+                                  ? t('Change bank or branch')
+                                  : t('Search and select bank branch'),
                               style: TextStyle(fontSize: 14 * a11y.textScale),
                             ),
                             onPressed: _openBranchPicker,
-                          ),
-                          const SizedBox(height: 10),
-                          TextField(
-                            controller: _inputController,
-                            maxLines: 4,
-                            decoration: InputDecoration(
-                              hintText: t(_currentField.hint),
-                            ),
-                            onChanged: (val) {
-                              _answers[_currentField.label] = val;
-                              if (_currentError != null) {
-                                setState(() => _currentError = null);
-                              }
-                            },
                           ),
                         ] else ...[
                           // Standard Text Field
@@ -678,7 +1185,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                           const SizedBox(height: 10),
                           Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 8),
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
                             decoration: BoxDecoration(
                               color: const Color(0xFFFFEBEE),
                               borderRadius: BorderRadius.circular(8),
@@ -686,8 +1195,11 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.error_outline_rounded,
-                                    color: Colors.red, size: 20),
+                                const Icon(
+                                  Icons.error_outline_rounded,
+                                  color: Colors.red,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
@@ -732,8 +1244,9 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                       _isListening
                                           ? Icons.mic_rounded
                                           : Icons.mic_none_rounded,
-                                      color:
-                                          _isListening ? Colors.red : primary,
+                                      color: _isListening
+                                          ? Colors.red
+                                          : primary,
                                     ),
                                     label: Text(
                                       _isListening
@@ -767,10 +1280,13 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                             width: 16,
                                             height: 16,
                                             child: CircularProgressIndicator(
-                                                strokeWidth: 2),
+                                              strokeWidth: 2,
+                                            ),
                                           )
-                                        : Icon(Icons.document_scanner_rounded,
-                                            color: primary),
+                                        : Icon(
+                                            Icons.document_scanner_rounded,
+                                            color: primary,
+                                          ),
                                     label: Text(
                                       _isScanning
                                           ? t('Scanning...')
@@ -790,31 +1306,48 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                                   children: [
                                                     ListTile(
                                                       leading: const Icon(
-                                                          Icons.camera_alt_rounded),
-                                                      title: Text(t(
-                                                          'Take a photo of document')),
+                                                        Icons
+                                                            .camera_alt_rounded,
+                                                      ),
+                                                      title: Text(
+                                                        t(
+                                                          'Take a photo of document',
+                                                        ),
+                                                      ),
                                                       onTap: () {
                                                         Navigator.of(ctx).pop();
                                                         _pickImageAndScan(
-                                                            ImageSource.camera);
+                                                          ImageSource.camera,
+                                                        );
                                                       },
                                                     ),
                                                     ListTile(
                                                       leading: const Icon(
-                                                          Icons.photo_library_rounded),
-                                                      title: Text(t(
-                                                          'Choose photo from gallery')),
+                                                        Icons
+                                                            .photo_library_rounded,
+                                                      ),
+                                                      title: Text(
+                                                        t(
+                                                          'Choose photo from gallery',
+                                                        ),
+                                                      ),
                                                       onTap: () {
                                                         Navigator.of(ctx).pop();
                                                         _pickImageAndScan(
-                                                            ImageSource.gallery);
+                                                          ImageSource.gallery,
+                                                        );
                                                       },
                                                     ),
                                                     ListTile(
                                                       leading: const Icon(
-                                                          Icons.picture_as_pdf_rounded),
-                                                      title: Text(t(
-                                                          'Choose PDF / document file')),
+                                                        Icons
+                                                            .picture_as_pdf_rounded,
+                                                      ),
+                                                      title: Text(
+                                                        t(
+                                                          'Choose PDF / document file',
+                                                        ),
+                                                      ),
                                                       onTap: () {
                                                         Navigator.of(ctx).pop();
                                                         _pickFileAndScan();
@@ -838,8 +1371,10 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
                 // Bottom Action Navigation Bar (Previous & Next/Review)
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 14,
+                  ),
                   decoration: BoxDecoration(
                     color: cardColor,
                     border: Border(

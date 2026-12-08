@@ -34,7 +34,8 @@ class FormValidationRule {
   final String? errorMessageKn;
 
   /// Optional function for cross-field consistency checks.
-  final bool Function(String value, Map<String, String> allAnswers)? customCheck;
+  final bool Function(String value, Map<String, String> allAnswers)?
+  customCheck;
 
   ValidationResult validate(
     String value,
@@ -64,8 +65,10 @@ class FormValidationRule {
         if (!phoneRegex.hasMatch(sanitized)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (6-9 ರಿಂದ ಪ್ರಾರಂಭವಾಗಬೇಕು).')
-                : (errorMessageEn ?? 'Please enter a valid 10-digit mobile number starting with 6-9.'),
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 10-ಅಂಕಿಯ ಮೊಬೈಲ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (6-9 ರಿಂದ ಪ್ರಾರಂಭವಾಗಬೇಕು).')
+                : (errorMessageEn ??
+                      'Please enter a valid 10-digit mobile number starting with 6-9.'),
           );
         }
         return const ValidationResult.valid();
@@ -77,8 +80,10 @@ class FormValidationRule {
         if (!aadhaarRegex.hasMatch(cleanAadhaar)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 12-ಅಂಕಿಯ ಆಧಾರ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.')
-                : (errorMessageEn ?? 'Please enter a valid 12-digit Aadhaar number.'),
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 12-ಅಂಕಿಯ ಆಧಾರ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.')
+                : (errorMessageEn ??
+                      'Please enter a valid 12-digit Aadhaar number.'),
           );
         }
         return const ValidationResult.valid();
@@ -89,8 +94,10 @@ class FormValidationRule {
         if (!panRegex.hasMatch(trimmed.toUpperCase())) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಪ್ಯಾನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (ಉದಾ: ABCDE1234F).')
-                : (errorMessageEn ?? 'Please enter a valid PAN format (e.g. ABCDE1234F).'),
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಪ್ಯಾನ್ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ (ಉದಾ: ABCDE1234F).')
+                : (errorMessageEn ??
+                      'Please enter a valid PAN format (e.g. ABCDE1234F).'),
           );
         }
         return const ValidationResult.valid();
@@ -109,8 +116,10 @@ class FormValidationRule {
         if (!ifscRegex.hasMatch(code)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 11-ಅಕ್ಷರದ IFSC ಕೋಡ್ ನಮೂದಿಸಿ (ಉದಾ: SBIN0000800).')
-                : (errorMessageEn ?? 'Please enter a valid 11-character IFSC code (e.g. SBIN0000800).'),
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 11-ಅಕ್ಷರದ IFSC ಕೋಡ್ ನಮೂದಿಸಿ (ಉದಾ: SBIN0000800).')
+                : (errorMessageEn ??
+                      'Please enter a valid 11-character IFSC code (e.g. SBIN0000800).'),
           );
         }
         return const ValidationResult.valid();
@@ -121,8 +130,10 @@ class FormValidationRule {
         if (!pinRegex.hasMatch(trimmed)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 6-ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ.')
-                : (errorMessageEn ?? 'Please enter a valid 6-digit postal PIN code.'),
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ 6-ಅಂಕಿಯ ಪಿನ್ ಕೋಡ್ ನಮೂದಿಸಿ.')
+                : (errorMessageEn ??
+                      'Please enter a valid 6-digit postal PIN code.'),
           );
         }
         return const ValidationResult.valid();
@@ -133,7 +144,8 @@ class FormValidationRule {
         if (!dobRegex.hasMatch(trimmed)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಿನಾಂಕವನ್ನು DD/MM/YYYY ಮಾದರಿಯಲ್ಲಿ ನಮೂದಿಸಿ.')
+                ? (errorMessageKn ??
+                      'ದಿನಾಂಕವನ್ನು DD/MM/YYYY ಮಾದರಿಯಲ್ಲಿ ನಮೂದಿಸಿ.')
                 : (errorMessageEn ?? 'Enter date in DD/MM/YYYY format.'),
           );
         }
@@ -141,11 +153,14 @@ class FormValidationRule {
 
       case FormValidationType.email:
         if (trimmed.isEmpty) return const ValidationResult.valid();
-        final emailRegex = RegExp(r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$');
+        final emailRegex = RegExp(
+          r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$',
+        );
         if (!emailRegex.hasMatch(trimmed)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.')
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಇಮೇಲ್ ವಿಳಾಸವನ್ನು ನಮೂದಿಸಿ.')
                 : (errorMessageEn ?? 'Please enter a valid email address.'),
           );
         }
@@ -168,19 +183,24 @@ class FormValidationRule {
         if (!rationRegex.hasMatch(trimmed)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಪಡಿತರ ಚೀಟಿ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.')
-                : (errorMessageEn ?? 'Please enter a valid Ration Card number.'),
+                ? (errorMessageKn ??
+                      'ದಯವಿಟ್ಟು ಮಾನ್ಯವಾದ ಪಡಿತರ ಚೀಟಿ ಸಂಖ್ಯೆಯನ್ನು ನಮೂದಿಸಿ.')
+                : (errorMessageEn ??
+                      'Please enter a valid Ration Card number.'),
           );
         }
         return const ValidationResult.valid();
 
       case FormValidationType.customRegex:
-        if (trimmed.isEmpty || customRegex == null) return const ValidationResult.valid();
+        if (trimmed.isEmpty || customRegex == null) {
+          return const ValidationResult.valid();
+        }
         if (!RegExp(customRegex!).hasMatch(trimmed)) {
           return ValidationResult.invalid(
             language == 'kn'
                 ? (errorMessageKn ?? 'ನಮೂದಿಸಿದ ಮಾಹಿತಿ ಮಾನ್ಯವಾಗಿಲ್ಲ.')
-                : (errorMessageEn ?? 'The entered value is not in valid format.'),
+                : (errorMessageEn ??
+                      'The entered value is not in valid format.'),
           );
         }
         return const ValidationResult.valid();
@@ -189,7 +209,8 @@ class FormValidationRule {
         if (customCheck != null && !customCheck!(trimmed, allAnswers)) {
           return ValidationResult.invalid(
             language == 'kn'
-                ? (errorMessageKn ?? 'ಹಿಂದಿನ ಉತ್ತರಗಳೊಂದಿಗೆ ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತಿಲ್ಲ.')
+                ? (errorMessageKn ??
+                      'ಹಿಂದಿನ ಉತ್ತರಗಳೊಂದಿಗೆ ಹೊಂದಾಣಿಕೆಯಾಗುತ್ತಿಲ್ಲ.')
                 : (errorMessageEn ?? 'Inconsistent with previous responses.'),
           );
         }
@@ -205,8 +226,8 @@ class ValidationResult {
   const ValidationResult.valid() : isValid = true, errorMessage = null;
 
   const ValidationResult.invalid(String message)
-      : isValid = false,
-        errorMessage = message;
+    : isValid = false,
+      errorMessage = message;
 
   final bool isValid;
   final String? errorMessage;
@@ -240,12 +261,16 @@ class SensitiveSecretGuard {
     }
 
     // 3-digit CVV detection if input is exactly 3 digits and labeled like card code
-    if (RegExp(r'^\d{3}$').hasMatch(lower) && (lower.contains('cvv') || lower.contains('cvc'))) {
+    if (RegExp(r'^\d{3}$').hasMatch(lower) &&
+        (lower.contains('cvv') || lower.contains('cvc'))) {
       return 'Looks like a 3-digit card CVV code. Never share your card security code!';
     }
 
     // Standalone password patterns or 4-digit PIN keywords
-    if (RegExp(r'(?:pin|cvv|otp|password)\s*[:=]\s*\d+', caseSensitive: false).hasMatch(input)) {
+    if (RegExp(
+      r'(?:pin|cvv|otp|password)\s*[:=]\s*\d+',
+      caseSensitive: false,
+    ).hasMatch(input)) {
       return 'Sensitive credential detected. Never enter your password, PIN, or OTP into FormSaathi.';
     }
 
@@ -348,6 +373,21 @@ class FormCatalogueItem {
   final String lastCheckedDate;
   final String? letterPurpose;
   final bool isPublicService;
+
+  FormCatalogueItem copyWith({List<FormFieldItem>? fields}) =>
+      FormCatalogueItem(
+        id: id,
+        title: title,
+        category: category,
+        summary: summary,
+        icon: icon,
+        fields: fields ?? this.fields,
+        documents: documents,
+        officialSourceUrl: officialSourceUrl,
+        lastCheckedDate: lastCheckedDate,
+        letterPurpose: letterPurpose,
+        isPublicService: isPublicService,
+      );
 }
 
 /// Locally saved draft with explicit consent status.
@@ -367,18 +407,23 @@ class SavedDraft {
   final bool hasSaveConsent;
 
   Map<String, dynamic> toJson() => {
-        'formTitle': formTitle,
-        'serviceTitle': formTitle, // For backward compatibility with existing storage
-        'answers': answers,
-        'nextQuestionIndex': nextQuestionIndex,
-        'lastUpdated': lastUpdated.toIso8601String(),
-        'hasSaveConsent': hasSaveConsent,
-      };
+    'formTitle': formTitle,
+    'serviceTitle':
+        formTitle, // For backward compatibility with existing storage
+    'answers': answers,
+    'nextQuestionIndex': nextQuestionIndex,
+    'lastUpdated': lastUpdated.toIso8601String(),
+    'hasSaveConsent': hasSaveConsent,
+  };
 
   factory SavedDraft.fromJson(Map<String, dynamic> json) {
     return SavedDraft(
-      formTitle: json['formTitle']?.toString() ?? json['serviceTitle']?.toString() ?? '',
-      answers: (json['answers'] as Map<dynamic, dynamic>?)?.map(
+      formTitle:
+          json['formTitle']?.toString() ??
+          json['serviceTitle']?.toString() ??
+          '',
+      answers:
+          (json['answers'] as Map<dynamic, dynamic>?)?.map(
             (k, v) => MapEntry(k.toString(), v.toString()),
           ) ??
           {},
@@ -386,7 +431,8 @@ class SavedDraft {
       lastUpdated: json['lastUpdated'] != null
           ? DateTime.tryParse(json['lastUpdated'].toString()) ?? DateTime.now()
           : DateTime.now(),
-      hasSaveConsent: json['hasSaveConsent'] == true || json['hasSaveConsent'] == null,
+      hasSaveConsent:
+          json['hasSaveConsent'] == true || json['hasSaveConsent'] == null,
     );
   }
 }

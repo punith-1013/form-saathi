@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import 'storage_service.dart';
 
@@ -9,11 +10,13 @@ class AccessibilityService extends ChangeNotifier {
 
   double _textScale = 1.0;
   bool _isHighContrast = false;
+  bool _isDarkMode = false;
   bool _autoReadQuestions = false;
   bool _isInitialized = false;
 
   double get textScale => _textScale;
   bool get isHighContrast => _isHighContrast;
+  bool get isDarkMode => _isDarkMode;
   bool get autoReadQuestions => _autoReadQuestions;
   bool get isInitialized => _isInitialized;
 
@@ -22,6 +25,7 @@ class AccessibilityService extends ChangeNotifier {
     if (_isInitialized) return;
     _textScale = await StorageService.loadTextScale();
     _isHighContrast = await StorageService.loadHighContrast();
+    _isDarkMode = await StorageService.loadDarkMode();
     _autoReadQuestions = await StorageService.loadAutoReadTts();
     _isInitialized = true;
     notifyListeners();
@@ -43,6 +47,13 @@ class AccessibilityService extends ChangeNotifier {
     await StorageService.saveHighContrast(enabled);
   }
 
+  Future<void> setDarkMode(bool enabled) async {
+    if (_isDarkMode == enabled) return;
+    _isDarkMode = enabled;
+    notifyListeners();
+    await StorageService.saveDarkMode(enabled);
+  }
+
   /// Toggles automatic TTS reading of questions on step navigation.
   Future<void> setAutoReadQuestions(bool enabled) async {
     if (_autoReadQuestions == enabled) return;
@@ -53,10 +64,27 @@ class AccessibilityService extends ChangeNotifier {
 
   /// Generates the active ThemeData with minimum 48x48 touch targets and high-contrast support.
   ThemeData buildTheme() {
-    final primaryColor = _isHighContrast ? kHighContrastPrimary : kTeal;
-    final surfaceColor = _isHighContrast ? kHighContrastSurface : Colors.white;
-    final backgroundColor = _isHighContrast ? kHighContrastBackground : kPaper;
-    final textColor = _isHighContrast ? kHighContrastText : kInk;
+    final darkMode = _isDarkMode && !_isHighContrast;
+    final primaryColor = _isHighContrast
+        ? kHighContrastPrimary
+        : darkMode
+        ? const Color(0xFF72D8CB)
+        : kTeal;
+    final surfaceColor = _isHighContrast
+        ? kHighContrastSurface
+        : darkMode
+        ? const Color(0xFF1C2928)
+        : Colors.white;
+    final backgroundColor = _isHighContrast
+        ? kHighContrastBackground
+        : darkMode
+        ? const Color(0xFF101817)
+        : kPaper;
+    final textColor = _isHighContrast
+        ? kHighContrastText
+        : darkMode
+        ? const Color(0xFFE7F2F0)
+        : kInk;
 
     return ThemeData(
       useMaterial3: true,
@@ -66,7 +94,7 @@ class AccessibilityService extends ChangeNotifier {
         secondary: primaryColor,
         surface: surfaceColor,
         onSurface: textColor,
-        brightness: Brightness.light,
+        brightness: darkMode ? Brightness.dark : Brightness.light,
       ),
       scaffoldBackgroundColor: backgroundColor,
       // Enforce minimum 48x48dp touch targets across all Material buttons
@@ -108,25 +136,34 @@ class AccessibilityService extends ChangeNotifier {
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          minimumSize: const Size(48, 48),
-        ),
+        style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surfaceColor,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 16,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: _isHighContrast ? Colors.black : const Color(0xFFCCD7D4),
+            color: _isHighContrast
+                ? Colors.black
+                : darkMode
+                ? const Color(0xFF435451)
+                : const Color(0xFFCCD7D4),
             width: _isHighContrast ? 2.0 : 1.0,
           ),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(
-            color: _isHighContrast ? Colors.black : const Color(0xFFCCD7D4),
+            color: _isHighContrast
+                ? Colors.black
+                : darkMode
+                ? const Color(0xFF435451)
+                : const Color(0xFFCCD7D4),
             width: _isHighContrast ? 2.0 : 1.0,
           ),
         ),

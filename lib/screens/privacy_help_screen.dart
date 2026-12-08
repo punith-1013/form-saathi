@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
@@ -42,9 +43,8 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
     await _loadDrafts();
     if (widget.onDraftsChanged != null) widget.onDraftsChanged!();
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t('Draft deleted.'))),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(t('Draft deleted.'))));
     }
   }
 
@@ -54,7 +54,9 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
       builder: (ctx) => AlertDialog(
         title: Text(t('Delete All My Data')),
         content: Text(
-          t('Are you sure you want to delete all saved drafts and reset your settings? This action cannot be undone.'),
+          t(
+            'Are you sure you want to delete all saved drafts and reset your settings? This action cannot be undone.',
+          ),
           style: const TextStyle(fontSize: 14, height: 1.4),
         ),
         actions: [
@@ -125,8 +127,11 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                       children: [
                         Row(
                           children: [
-                            const Icon(Icons.shield_outlined,
-                                color: kTeal, size: 24),
+                            const Icon(
+                              Icons.shield_outlined,
+                              color: kTeal,
+                              size: 24,
+                            ),
                             const SizedBox(width: 10),
                             Text(
                               t('Your privacy comes first'),
@@ -140,7 +145,9 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          t('Draft answers are saved only on this device. FormSaathi does not send your draft answers to any external server or company.'),
+                          t(
+                            'Draft answers are saved only on this device. FormSaathi does not send your draft answers to any external server or company.',
+                          ),
                           style: TextStyle(
                             fontSize: 13 * a11y.textScale,
                             color: textCol,
@@ -149,7 +156,9 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          t('You can clear your local draft anytime from this screen or when reviewing your answers.'),
+                          t(
+                            'You can clear your local draft anytime from this screen or when reviewing your answers.',
+                          ),
                           style: TextStyle(
                             fontSize: 12 * a11y.textScale,
                             color: isHigh ? Colors.black87 : kMuted,
@@ -179,8 +188,10 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                       color: cardColor,
                       margin: const EdgeInsets.only(bottom: 8),
                       child: ListTile(
-                        leading: const Icon(Icons.description_outlined,
-                            color: kTeal),
+                        leading: const Icon(
+                          Icons.description_outlined,
+                          color: kTeal,
+                        ),
                         title: Text(
                           t(d.formTitle),
                           style: TextStyle(
@@ -197,8 +208,10 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                           button: true,
                           label: '${t('Delete Draft')} ${d.formTitle}',
                           child: IconButton(
-                            icon: const Icon(Icons.delete_outline_rounded,
-                                color: Colors.red),
+                            icon: const Icon(
+                              Icons.delete_outline_rounded,
+                              color: Colors.red,
+                            ),
                             tooltip: t('Delete Draft'),
                             onPressed: () => _deleteDraft(d.formTitle),
                           ),
@@ -239,9 +252,14 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                   color: cardColor,
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16, vertical: 8),
-                    leading: Icon(Icons.accessibility_new_rounded,
-                        color: primary, size: 28),
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    leading: Icon(
+                      Icons.accessibility_new_rounded,
+                      color: primary,
+                      size: 28,
+                    ),
                     title: Text(
                       t('Accessibility Settings'),
                       style: TextStyle(
@@ -275,24 +293,37 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                 const SizedBox(height: 8),
                 _buildFaqItem(
                   question: 'Does FormSaathi submit forms automatically?',
-                  answer:
-                      'No. FormSaathi helps you understand questions, check required documents, and prepare your answers in a clean printable draft. You must submit your application directly to the bank branch or official government center (e.g. Seva Sindhu / Bangalore One).',
+                  answer: 'No. FormSaathi prepares a draft and can open an official portal, but it does not submit forms or verify your identity. Submit through the bank or government portal/office. Never enter an OTP, PIN, CVV, or password in FormSaathi.',
                   a11y: a11y,
                   cardColor: cardColor,
                   textCol: textCol,
                 ),
                 _buildFaqItem(
                   question: 'How do I scan my Aadhaar or PAN card?',
-                  answer:
-                      'Tap the "Scan document" button when answering a question. You can use your camera or choose a photo/PDF. The built-in scanner runs privately on your phone using Tesseract OCR to read the text.',
+                  answer: 'Tap "Scan document" while answering a question. On Android, the document scanner detects page edges and straightens/crops the page; it may need internet the first time to download the scanner from Google Play services. If it is unavailable, FormSaathi opens the regular camera. OCR runs on the device. You can also choose a photo or PDF. FormSaathi only fills values it recognizes; check each value. If a bank form label is missed, add it manually. Do not scan or enter PINs, passwords, CVV, or OTPs.',
                   a11y: a11y,
                   cardColor: cardColor,
                   textCol: textCol,
                 ),
                 _buildFaqItem(
-                  question: 'Can I use FormSaathi without an internet connection?',
-                  answer:
-                      'Yes! FormSaathi is built offline-first. Form templates, Karnataka branch lookup, speech assistance, OCR, and draft saving all function on your device without needing an active internet connection.',
+                  question:
+                      'Can I use FormSaathi without an internet connection?',
+                  answer: 'The installed Android app can use its bundled OCR language files and save drafts and visit plans on this device. Opening official portals needs internet. The browser version may need internet to load its OCR engine. Sample appointment slots are not live availability.',
+                  a11y: a11y,
+                  cardColor: cardColor,
+                  textCol: textCol,
+                ),
+                _buildFaqItem(
+                  question: 'Is my visit token accepted by the bank or office?',
+                  answer: 'No. The current token is only a local demo reference. Real slots and queue tokens require an official appointment or counter system connection from that institution.',
+                  a11y: a11y,
+                  cardColor: cardColor,
+                  textCol: textCol,
+                ),
+                _buildFaqItem(
+                  question:
+                      'Will new features appear without updating the app?',
+                  answer: 'New slots and service information can update from a shared online service once one is connected. New app features and code still need an app update through Google Play or the App Store. This project does not have a bank/government server or store release connection yet.',
                   a11y: a11y,
                   cardColor: cardColor,
                   textCol: textCol,

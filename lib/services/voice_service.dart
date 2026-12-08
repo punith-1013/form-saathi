@@ -1,10 +1,15 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart' as stt;
 
 /// Centralized voice service handling Text-To-Speech (TTS) and Speech-To-Text (STT)
 /// for bilingual English and Kannada accessibility.
 class VoiceService {
-  VoiceService._();
+  VoiceService._() {
+    _tts.setCompletionHandler(() => _isSpeaking = false);
+    _tts.setErrorHandler((_) => _isSpeaking = false);
+    _tts.setCancelHandler(() => _isSpeaking = false);
+  }
   static final VoiceService instance = VoiceService._();
 
   final FlutterTts _tts = FlutterTts();
@@ -30,33 +35,11 @@ class VoiceService {
       _isSpeaking = true;
 
       final targetLang = language == 'kn' ? 'kn' : 'en';
-
-      final rawVoices = await _tts.getVoices;
-      final voices = rawVoices is List
-          ? rawVoices
-              .whereType<Map>()
-              .map((voice) => <String, String>{
-                    'name': voice['name']?.toString() ?? '',
-                    'locale': voice['locale']?.toString() ?? '',
-                  })
-              .where((voice) => voice['name']!.isNotEmpty)
-              .toList()
-          : <Map<String, String>>[];
-
+      final voices = await _loadVoicesWithRetry();
       final matching = voices.where((voice) {
         final locale = voice['locale']!.replaceAll('_', '-').toLowerCase();
         return locale == targetLang || locale.startsWith('$targetLang-');
       }).toList();
-
-      if (matching.isEmpty && targetLang == 'kn') {
-        _isSpeaking = false;
-        if (onMissingVoice != null) {
-          onMissingVoice(
-            'No Kannada voice is installed on this device. Install a Kannada text-to-speech voice in system settings.',
-          );
-        }
-        return false;
-      }
 
       if (matching.isNotEmpty) {
         matching.sort((a, b) {
@@ -65,18 +48,80 @@ class VoiceService {
           return bIndia.compareTo(aIndia);
         });
         await _tts.setVoice(matching.first);
+        await _tts.setLanguage(matching.first['locale']!.replaceAll('_', '-'));
       } else {
-        await _tts.setLanguage(targetLang == 'kn' ? 'kn-IN' : 'en-IN');
+        final locale = targetLang == 'kn' ? 'kn-IN' : 'en-IN';
+        // Some native engines can speak a language even when they do not
+        // expose its voice in getVoices. Ask the engine directly as a fallback.
+        if (targetLang == 'kn') {
+          final canCheckLanguage =
+              kIsWeb ||
+              defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS ||
+              defaultTargetPlatform == TargetPlatform.macOS;
+          if (!canCheckLanguage ||
+              await _tts.isLanguageAvailable(locale) != true) {
+            _isSpeaking = false;
+            if (onMissingVoice != null) {
+              onMissingVoice(_missingKannadaVoiceMessage());
+            }
+            return false;
+          }
+        }
+        final result = await _tts.setLanguage(locale);
+        if (result == 0) {
+          _isSpeaking = false;
+          if (targetLang == 'kn' && onMissingVoice != null) {
+            onMissingVoice(_missingKannadaVoiceMessage());
+          }
+          return false;
+        }
       }
 
-      await _tts.setSpeechRate(0.45);
+      await _tts.setSpeechRate(targetLang == 'kn' ? 0.4 : 0.45);
       await _tts.setPitch(1.0);
-      await _tts.speak(text);
-      return true;
+      final result = await _tts.speak(text);
+      final started = result == 1 || result == true;
+      if (!started) _isSpeaking = false;
+      return started;
     } catch (_) {
       _isSpeaking = false;
+      if (language == 'kn' && onMissingVoice != null) {
+        onMissingVoice(_missingKannadaVoiceMessage());
+      }
       return false;
     }
+  }
+
+  Future<List<Map<String, String>>> _loadVoicesWithRetry() async {
+    for (var attempt = 0; attempt < 5; attempt++) {
+      final rawVoices = await _tts.getVoices;
+      if (rawVoices is List) {
+        final voices = rawVoices
+            .whereType<Map>()
+            .map(
+              (voice) => <String, String>{
+                'name': voice['name']?.toString() ?? '',
+                'locale': voice['locale']?.toString() ?? '',
+              },
+            )
+            .where(
+              (voice) =>
+                  voice['name']!.isNotEmpty && voice['locale']!.isNotEmpty,
+            )
+            .toList();
+        if (voices.isNotEmpty) return voices;
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    return const [];
+  }
+
+  String _missingKannadaVoiceMessage() {
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      return 'Kannada voice is not available yet. On Android, open Settings > Accessibility > Text-to-speech output, choose your speech engine, and install Kannada voice data. Return to FormSaathi and try again.';
+    }
+    return 'No Kannada voice was found in this browser or device. Install a Kannada speech voice in your device speech settings, reopen the app, and try again. Voice availability depends on the speech engine.';
   }
 
   /// Stops any active TTS output.

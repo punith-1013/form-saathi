@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
@@ -35,10 +36,14 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     super.initState();
     _messages = [
       ChatMessage(
-        t('Tell me what you need help with. You can type naturally, or choose a request below.'),
+        t(
+          'Tell me what you need help with. You can type naturally, or choose a request below.',
+        ),
       ),
       ChatMessage(
-        t('For example: I want to open an account, apply for caste/income certificate, deposit cash, or update phone number.'),
+        t(
+          'For example: I want to open an account, apply for caste/income certificate, deposit cash, or update phone number.',
+        ),
       ),
     ];
   }
@@ -55,7 +60,17 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     bool hasAny(List<String> terms) => terms.any(text.contains);
 
     // Seva Sindhu / Caste / Income
-    if (hasAny(['caste', 'income', 'certificate', 'scholarship', 'seva sindhu', 'revenue', 'ಜಾತಿ', 'ಆದಾಯ', 'ಪ್ರಮಾಣಪತ್ರ'])) {
+    if (hasAny([
+      'caste',
+      'income',
+      'certificate',
+      'scholarship',
+      'seva sindhu',
+      'revenue',
+      'ಜಾತಿ',
+      'ಆದಾಯ',
+      'ಪ್ರಮಾಣಪತ್ರ',
+    ])) {
       return formCatalogueList.firstWhere(
         (f) => f.id == 'karnataka_seva_sindhu_income_caste',
         orElse: () => formCatalogueList.first,
@@ -63,7 +78,14 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     }
 
     // Savings account
-    if (hasAny(['open', 'savings', 'new account', 'bank account', 'ಖಾತೆ', 'ತೆರೆಯಲು'])) {
+    if (hasAny([
+      'open',
+      'savings',
+      'new account',
+      'bank account',
+      'ಖಾತೆ',
+      'ತೆರೆಯಲು',
+    ])) {
       return formCatalogueList.firstWhere(
         (f) => f.id == 'bank_savings_account',
         orElse: () => formCatalogueList.first,
@@ -154,14 +176,18 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
       if (matched != null) {
         _messages.add(
           ChatMessage(
-            t('I think this service fits what you requested. You can review requirements and start answering below:'),
+            t(
+              'I think this service fits what you requested. You can review requirements and start answering below:',
+            ),
             form: matched,
           ),
         );
       } else {
         _messages.add(
           ChatMessage(
-            t('I couldn’t find an exact match. Try one of the services from the list or describe what you want to do.'),
+            t(
+              'I couldn’t find an exact match. Try one of the services from the list or describe what you want to do.',
+            ),
           ),
         );
       }
@@ -242,7 +268,9 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                 child: ListView.builder(
                   controller: _scrollController,
                   padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   itemCount: _messages.length,
                   itemBuilder: (context, idx) {
                     final msg = _messages[idx];
@@ -253,8 +281,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                       child: Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         constraints: BoxConstraints(
-                          maxWidth:
-                              MediaQuery.of(context).size.width * 0.82,
+                          maxWidth: MediaQuery.of(context).size.width * 0.82,
                         ),
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
@@ -298,9 +325,8 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                                 onPressed: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute(
-                                      builder: (_) => FormOverviewScreen(
-                                        form: msg.form!,
-                                      ),
+                                      builder: (_) =>
+                                          FormOverviewScreen(form: msg.form!),
                                     ),
                                   );
                                 },
@@ -317,7 +343,10 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
               // Suggestion chips
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
                 child: Row(
                   children: [
                     _buildQuickPrompt('Open savings account'),
@@ -368,7 +397,9 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
                         decoration: InputDecoration(
                           hintText: t('Type what you need...'),
                           contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 12),
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                         ),
                       ),
                     ),
@@ -402,10 +433,7 @@ class _AssistantChatScreenState extends State<AssistantChatScreen> {
     return Padding(
       padding: const EdgeInsets.only(right: 8),
       child: ActionChip(
-        label: Text(
-          t(prompt),
-          style: const TextStyle(fontSize: 12),
-        ),
+        label: Text(t(prompt), style: const TextStyle(fontSize: 12)),
         onPressed: () => _sendMessage(prompt),
       ),
     );

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
@@ -7,11 +8,7 @@ import 'conversation_flow_screen.dart';
 
 /// Form overview screen presenting official metadata, disclaimers, document requirements, and start action.
 class FormOverviewScreen extends StatelessWidget {
-  const FormOverviewScreen({
-    super.key,
-    required this.form,
-    this.existingDraft,
-  });
+  const FormOverviewScreen({super.key, required this.form, this.existingDraft});
 
   final FormCatalogueItem form;
   final SavedDraft? existingDraft;
@@ -58,6 +55,11 @@ class FormOverviewScreen extends StatelessWidget {
                   VoiceService.instance.speak(
                     textToSpeak,
                     language: appLanguageNotifier.value,
+                    onMissingVoice: (message) {
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.of(context)
+                          .showSnackBar(SnackBar(content: Text(t(message))));
+                    },
                   );
                 },
               ),
@@ -72,7 +74,9 @@ class FormOverviewScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: isHigh ? const Color(0xFFFFEBEE) : const Color(0xFFFFF3CD),
+                    color: isHigh
+                        ? const Color(0xFFFFEBEE)
+                        : const Color(0xFFFFF3CD),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: isHigh ? Colors.black : const Color(0xFFF59E0B),
@@ -82,12 +86,17 @@ class FormOverviewScreen extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline_rounded,
-                          color: Color(0xFFB45309), size: 22),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        color: Color(0xFFB45309),
+                        size: 22,
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          t('Draft Only — Not an Official Submission or Eligibility Guarantee'),
+                          t(
+                            'Draft Only — Not an Official Submission or Eligibility Guarantee',
+                          ),
                           style: TextStyle(
                             fontSize: 13 * a11y.textScale,
                             fontWeight: FontWeight.bold,
@@ -111,8 +120,11 @@ class FormOverviewScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.verified_user_rounded,
-                                color: primary, size: 20),
+                            Icon(
+                              Icons.verified_user_rounded,
+                              color: primary,
+                              size: 20,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               t('Official Source:'),
@@ -159,7 +171,9 @@ class FormOverviewScreen extends StatelessWidget {
                           children: [
                             Container(
                               padding: const EdgeInsets.symmetric(
-                                  horizontal: 10, vertical: 4),
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
                                 color: kMint,
                                 borderRadius: BorderRadius.circular(6),
@@ -283,7 +297,8 @@ class FormOverviewScreen extends StatelessWidget {
                             builder: (_) => ConversationFlowScreen(
                               form: form,
                               initialAnswers: existingDraft?.answers ?? {},
-                              initialIndex: existingDraft?.nextQuestionIndex ?? 0,
+                              initialIndex:
+                                  existingDraft?.nextQuestionIndex ?? 0,
                             ),
                           ),
                         );

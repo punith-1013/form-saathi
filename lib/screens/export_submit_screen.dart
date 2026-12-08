@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
@@ -146,7 +147,9 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  t('Your formal application letter and form answers have been compiled.'),
+                  t(
+                    'Your formal application letter and form answers have been compiled.',
+                  ),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13 * a11y.textScale,
@@ -171,12 +174,17 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.info_outline_rounded,
-                          color: Color(0xFFB45309), size: 20),
+                      const Icon(
+                        Icons.info_outline_rounded,
+                        color: Color(0xFFB45309),
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          t('Draft Only — Not an Official Submission or Eligibility Guarantee'),
+                          t(
+                            'Draft Only — Not an Official Submission or Eligibility Guarantee',
+                          ),
                           style: TextStyle(
                             fontSize: 12 * a11y.textScale,
                             fontWeight: FontWeight.bold,
@@ -208,8 +216,11 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.mark_email_read_rounded,
-                                color: primary, size: 22),
+                            Icon(
+                              Icons.mark_email_read_rounded,
+                              color: primary,
+                              size: 22,
+                            ),
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
@@ -224,13 +235,22 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                               ),
                             ),
                             IconButton(
-                              icon: const Icon(Icons.volume_up_rounded, size: 20),
+                              icon: const Icon(
+                                Icons.volume_up_rounded,
+                                size: 20,
+                              ),
                               color: primary,
                               tooltip: t('Read this option aloud'),
                               onPressed: () {
                                 VoiceService.instance.speak(
                                   letterText,
                                   language: appLanguageNotifier.value,
+                                  onMissingVoice: (message) {
+                                    if (!context.mounted) return;
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(t(message))),
+                                    );
+                                  },
                                 );
                               },
                             ),
@@ -240,14 +260,13 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                               tooltip: isKn ? 'ಪತ್ರ ನಕಲಿಸಿ' : 'Copy Letter',
                               onPressed: () async {
                                 await Clipboard.setData(
-                                    ClipboardData(text: letterText));
+                                  ClipboardData(text: letterText),
+                                );
                                 if (context.mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(
                                       content: Text(
-                                        isKn
-                                            ? 'ಮನವಿ ಪತ್ರವನ್ನು ನಕಲಿಸಲಾಗಿದೆ!'
-                                            : 'Application letter copied to clipboard!',
+                                        isKn ? 'ಮನವಿ ಪತ್ರವನ್ನು ನಕಲಿಸಲಾಗಿದೆ!' : 'Application letter copied to clipboard!',
                                       ),
                                     ),
                                   );
@@ -255,11 +274,14 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                               },
                             ),
                             IconButton(
-                              icon: Icon(_isLetterExpanded
-                                  ? Icons.expand_less_rounded
-                                  : Icons.expand_more_rounded),
-                              onPressed: () => setState(() =>
-                                  _isLetterExpanded = !_isLetterExpanded),
+                              icon: Icon(
+                                _isLetterExpanded
+                                    ? Icons.expand_less_rounded
+                                    : Icons.expand_more_rounded,
+                              ),
+                              onPressed: () => setState(
+                                () => _isLetterExpanded = !_isLetterExpanded,
+                              ),
                             ),
                           ],
                         ),
@@ -372,8 +394,11 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                       children: [
                         Row(
                           children: [
-                            Icon(Icons.directions_walk_rounded,
-                                color: primary, size: 22),
+                            Icon(
+                              Icons.directions_walk_rounded,
+                              color: primary,
+                              size: 22,
+                            ),
                             const SizedBox(width: 8),
                             Text(
                               t('Submission Guidance'),
@@ -387,7 +412,9 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          t('Print or carry this draft with required documents to your local Bangalore One / Karnataka One center, Grama One center, or Bank branch.'),
+                          t(
+                            'Print or carry this draft with required documents to your local Bangalore One / Karnataka One center, Grama One center, or Bank branch.',
+                          ),
                           style: TextStyle(
                             fontSize: 13 * a11y.textScale,
                             color: textCol,
