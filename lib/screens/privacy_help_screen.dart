@@ -93,10 +93,28 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
       listenable: Listenable.merge([a11y, appLanguageNotifier]),
       builder: (context, _) {
         final isHigh = a11y.isHighContrast;
-        final bg = isHigh ? Colors.white : kPaper;
-        final cardColor = isHigh ? const Color(0xFFF0F0F0) : Colors.white;
-        final textCol = isHigh ? Colors.black : kInk;
-        final primary = isHigh ? kHighContrastPrimary : kTeal;
+        final isDark = a11y.isDarkMode && !isHigh;
+        final isKn = appLanguageNotifier.value == 'kn';
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
 
         return Scaffold(
           backgroundColor: bg,
@@ -144,6 +162,18 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                           ],
                         ),
                         const SizedBox(height: 10),
+                        Text(
+                          isKn
+                              ? 'FormSaathi ಒಂದು ಸ್ವತಂತ್ರ ಯೋಜನೆಯಾಗಿದೆ — ಇದು ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಅಥವಾ ಸರ್ಕಾರಿ ಆ್ಯಪ್ ಅಲ್ಲ. ಎಲ್ಲಾ ಡ್ರಾಫ್ಟ್ ಮತ್ತು OCR ಸ್ಕ್ಯಾನ್‌ಗಳು ನಿಮ್ಮ ಸಾಧನದಲ್ಲೇ ಉಳಿಯುತ್ತವೆ.'
+                              : 'FormSaathi is an independent project — it is not an official bank or government app. All drafts and OCR scans stay on your device.',
+                          style: TextStyle(
+                            fontSize: 13 * a11y.textScale,
+                            fontWeight: FontWeight.w600,
+                            color: textCol,
+                            height: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
                         Text(
                           t(
                             'Draft answers are saved only on this device. FormSaathi does not send your draft answers to any external server or company.',

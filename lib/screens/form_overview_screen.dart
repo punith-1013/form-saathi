@@ -21,10 +21,27 @@ class FormOverviewScreen extends StatelessWidget {
       listenable: Listenable.merge([a11y, appLanguageNotifier]),
       builder: (context, _) {
         final isHigh = a11y.isHighContrast;
-        final bg = isHigh ? Colors.white : kPaper;
-        final cardColor = isHigh ? const Color(0xFFF0F0F0) : Colors.white;
-        final textCol = isHigh ? Colors.black : kInk;
-        final primary = isHigh ? kHighContrastPrimary : kTeal;
+        final isDark = a11y.isDarkMode && !isHigh;
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
 
         return Scaffold(
           backgroundColor: bg,

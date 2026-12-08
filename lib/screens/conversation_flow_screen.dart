@@ -359,30 +359,20 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       final labels = OcrService.extractBankFormFieldLabels(recognizedText);
       if (labels.isEmpty) {
         await _reviewBankFormLabels(const [], recognizedText: recognizedText);
-        return;
+      } else {
+        await _reviewBankFormLabels(labels);
       }
-      await _reviewBankFormLabels(labels);
+      if (!mounted) return;
+      final bankMatched = OcrService.matchExtractedFields(_flowFields, extracted);
+      if (bankMatched.isNotEmpty) {
+        await _reviewScannedAnswers(bankMatched);
+      }
       return;
     }
 
-    var filledFields = 0;
+    final matched = OcrService.matchExtractedFields(_flowFields, extracted);
 
-    // Match common identity-document values to equivalent question wording.
-    for (final field in _flowFields) {
-      for (final entry in extracted.entries) {
-        if (_ocrFieldMatches(field.label, entry.key)) {
-          if (_answers[field.label] != entry.value) {
-            _answers[field.label] = entry.value;
-            filledFields++;
-          }
-        }
-      }
-    }
-
-    _inputController.text =
-        _answers[_currentField.label] ?? _inputController.text;
-
-    if (filledFields == 0) {
+    if (matched.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -400,40 +390,131 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${t('Scan complete. Please verify the filled answers.')} ($filledFields)',
-        ),
-      ),
-    );
-    setState(() {});
+    await _reviewScannedAnswers(matched);
   }
 
-  bool _ocrFieldMatches(String fieldLabel, String extractedLabel) {
-    final field = fieldLabel.toLowerCase();
-    final extracted = extractedLabel.toLowerCase();
-    if (field.contains(extracted) || extracted.contains(field)) return true;
+  Future<void> _reviewScannedAnswers(Map<String, String> matched) async {
+    final selected = Set<String>.of(matched.keys);
+    final controllers = <String, TextEditingController>{
+      for (final entry in matched.entries)
+        entry.key: TextEditingController(text: entry.value),
+    };
 
-    final groups = <Set<String>>[
-      {
-        'name',
-        'full name',
-        'applicant full name',
-        'account holder name',
-        'ಹೆಸರು',
-      },
-      {'mobile number', 'phone number', 'mobile', 'phone', 'ಮೊಬೈಲ್'},
-      {'date of birth', 'dob', 'birth date', 'ಹುಟ್ಟಿದ ದಿನಾಂಕ'},
-      {'address', 'residential address', 'ವಿಳಾಸ'},
-      {'pin code', 'pincode', 'postal code', 'ಪಿನ್ ಕೋಡ್'},
-      {'aadhaar number', 'aadhar number', 'aadhaar', 'ಆಧಾರ್ ಸಂಖ್ಯೆ'},
-      {'pan card number', 'pan number', 'pan'},
-      {'ifsc', 'ifsc code'},
-    ];
-    return groups.any(
-      (group) => group.any(field.contains) && group.any(extracted.contains),
-    );
+    try {
+      final confirmed = await showDialog<Map<String, String>>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) => AlertDialog(
+            title: Text(t('Review scanned answers')),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t(
+                        'Check and edit the values found in your scan before filling them into the form.',
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    ...matched.keys.map((label) {
+                      final isChecked = selected.contains(label);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CheckboxListTile(
+                              contentPadding: EdgeInsets.zero,
+                              dense: true,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              value: isChecked,
+                              title: Text(
+                                t(label),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              onChanged: (checked) => setDialogState(() {
+                                if (checked == true) {
+                                  selected.add(label);
+                                } else {
+                                  selected.remove(label);
+                                }
+                              }),
+                            ),
+                            TextField(
+                              controller: controllers[label],
+                              enabled: isChecked,
+                              decoration: InputDecoration(
+                                border: const OutlineInputBorder(),
+                                isDense: true,
+                                labelText: t(label),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: Text(t('Cancel')),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final result = <String, String>{};
+                  for (final label in selected) {
+                    final value = controllers[label]?.text.trim() ?? '';
+                    if (value.isNotEmpty) {
+                      result[label] = value;
+                    }
+                  }
+                  Navigator.pop(dialogContext, result);
+                },
+                child: Text(t('Apply selected answers')),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      if (!mounted || confirmed == null) return;
+      if (confirmed.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(t('No scanned answers were applied.'))),
+        );
+        return;
+      }
+
+      setState(() {
+        for (final entry in confirmed.entries) {
+          _answers[entry.key] = entry.value;
+        }
+        if (confirmed.containsKey(_currentField.label)) {
+          _inputController.text = _answers[_currentField.label] ?? '';
+          _currentError = null;
+        }
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '${t('Applied scanned answers to the form.')} (${confirmed.length})',
+          ),
+        ),
+      );
+    } finally {
+      for (final controller in controllers.values) {
+        controller.dispose();
+      }
+    }
   }
 
   Future<void> _showBankFormScanOptions() async {
@@ -856,10 +937,27 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       listenable: Listenable.merge([a11y, appLanguageNotifier]),
       builder: (context, _) {
         final isHigh = a11y.isHighContrast;
-        final bg = isHigh ? Colors.white : kPaper;
-        final cardColor = isHigh ? const Color(0xFFF0F0F0) : Colors.white;
-        final textCol = isHigh ? Colors.black : kInk;
-        final primary = isHigh ? kHighContrastPrimary : kTeal;
+        final isDark = a11y.isDarkMode && !isHigh;
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
 
         final totalQuestions = _flowFields.length;
         final progress = (_currentIndex + 1) / totalQuestions;

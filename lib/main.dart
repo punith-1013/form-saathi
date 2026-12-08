@@ -26,6 +26,8 @@ export 'screens/export_submit_screen.dart';
 export 'screens/form_overview_screen.dart';
 export 'screens/home_screen.dart';
 export 'screens/privacy_help_screen.dart';
+export 'screens/staff_dashboard_screen.dart';
+export 'screens/staff_login_screen.dart';
 export 'screens/welcome_accessibility_screen.dart';
 
 void main() async {

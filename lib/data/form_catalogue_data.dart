@@ -333,6 +333,12 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Text was recognized, but it did not match a question in this form. Please enter the answer manually.': 'ಪಠ್ಯವನ್ನು ಗುರುತಿಸಲಾಗಿದೆ, ಆದರೆ ಈ ಫಾರ್ಮ್‌ನ ಪ್ರಶ್ನೆಗೆ ಹೊಂದಲಿಲ್ಲ. ದಯವಿಟ್ಟು ಉತ್ತರವನ್ನು ಕೈಯಾರೆ ನಮೂದಿಸಿ.',
   'Scan complete. Please verify the filled answers.':
       'ಸ್ಕ್ಯಾನ್ ಪೂರ್ಣಗೊಂಡಿದೆ. ತುಂಬಿದ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  'Review scanned answers': 'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ',
+  'Check and edit the values found in your scan before filling them into the form.':
+      'ಫಾರ್ಮ್‌ಗೆ ತುಂಬುವ ಮೊದಲು ನಿಮ್ಮ ಸ್ಕ್ಯಾನ್‌ನಲ್ಲಿ ಕಂಡುಬಂದ ಮೌಲ್ಯಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
+  'Apply selected answers': 'ಆಯ್ದ ಉತ್ತರಗಳನ್ನು ಅನ್ವಯಿಸಿ',
+  'No scanned answers were applied.': 'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಯಾವುದೇ ಉತ್ತರಗಳನ್ನು ಅನ್ವಯಿಸಲಾಗಿಲ್ಲ.',
+  'Applied scanned answers to the form.': 'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಉತ್ತರಗಳನ್ನು ಫಾರ್ಮ್‌ಗೆ ತುಂಬಲಾಗಿದೆ.',
   'Text read from the scan:': 'ಸ್ಕ್ಯಾನ್‌ನಿಂದ ಓದಿದ ಪಠ್ಯ:',
   'Add a field label if the scan missed it. Put one label on each line.': 'ಸ್ಕ್ಯಾನ್‌ನಲ್ಲಿ ತಪ್ಪಿದ ಕ್ಷೇತ್ರದ ಹೆಸರನ್ನು ಸೇರಿಸಿ. ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ ಒಂದು ಹೆಸರು ಬರೆಯಿರಿ.',
   'For example: Account number': 'ಉದಾಹರಣೆ: ಖಾತೆ ಸಂಖ್ಯೆ',

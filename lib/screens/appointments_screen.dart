@@ -3,9 +3,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
+import '../services/accessibility_service.dart';
 import '../services/appointment_service.dart';
 import '../services/external_link_service.dart';
+import 'staff_login_screen.dart';
 
+/// Customer appointment booking, assistant slot recommendation, token tracking,
+/// and official online portal checklist screen.
 class AppointmentsScreen extends StatefulWidget {
   const AppointmentsScreen({super.key});
 
@@ -14,15 +18,8 @@ class AppointmentsScreen extends StatefulWidget {
 }
 
 class _AppointmentsScreenState extends State<AppointmentsScreen> {
-  static const _slots = <String>[
-    '09:00–10:00',
-    '10:00–11:00',
-    '11:00–12:00',
-    '12:00–13:00',
-    '14:00–15:00',
-    '15:00–16:00',
-  ];
   static const _bankServices = <String>[
+    'All services',
     'Account opening',
     'Cash deposit',
     'Cash withdrawal',
@@ -31,22 +28,19 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     'Other bank service',
   ];
   static const _governmentServices = <String>[
+    'All services',
     'Certificate or government form',
     'Aadhaar enrolment or update',
     'Application document check',
     'Other government service',
   ];
 
-  final _institutionController = TextEditingController();
-  final _locationController = TextEditingController();
-  final _capacityController = TextEditingController(text: '8');
   final _searchController = TextEditingController();
-  int _section = 0;
-  bool _staffLoggedIn = false;
+  int _section = 0; // 0 = Customer Booking, 1 = Online Verification
   String _serviceType = 'Bank';
-  String _service = _bankServices.first;
-  String _selectedSlot = _slots.first;
-  String _publishCounter = 'Counter 1';
+  String _selectedInstitution = 'All institutions';
+  String _service = 'All services';
+  bool _filterByDate = false;
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   String _verificationServiceId = 'karnataka_seva_sindhu_income_caste';
   List<Map<String, String>> _appointments = [];
@@ -60,102 +54,30 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     orElse: () => formCatalogueList.first,
   );
 
+  List<FormCatalogueItem> get _publicForms =>
+      formCatalogueList.where((form) => form.isPublicService).toList();
+
   @override
   void initState() {
     super.initState();
-    _loadAppointments();
-    _loadAvailability();
+    _reloadAll();
     _loadPortalProgress();
   }
 
   @override
   void dispose() {
-    _institutionController.dispose();
-    _locationController.dispose();
-    _capacityController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  Future<void> _loadAppointments() async {
-    final values = await AppointmentService.loadAppointments();
-    if (mounted) setState(() => _appointments = values);
-  }
-
-  Future<void> _loadAvailability() async {
-    final values = await AppointmentService.loadAvailability();
-    if (mounted) setState(() => _availability = values);
-  }
-
-  Future<void> _selectSection(int section) async {
-    if (section == 2 && !_staffLoggedIn) {
-      final allowed = await _showStaffDemoLogin();
-      if (!mounted) return;
-      if (!allowed) return;
-      _staffLoggedIn = true;
-      await _loadAppointments();
-      await _loadAvailability();
-    }
-    if (section != 2 && _section == 2) _staffLoggedIn = false;
-    if (mounted) setState(() => _section = section);
-  }
-
-  Future<bool> _showStaffDemoLogin() async {
-    final idController = TextEditingController();
-    final pinController = TextEditingController();
-    final allowed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(t('Staff demo access')),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(t('Demo access only. This is not an employee account.')),
-            const SizedBox(height: 10),
-            TextField(
-              controller: idController,
-              decoration: InputDecoration(labelText: t('Demo staff ID')),
-            ),
-            TextField(
-              controller: pinController,
-              obscureText: true,
-              decoration: InputDecoration(labelText: t('Demo access code')),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${t('Demo ID')}: staff-demo  ·  ${t('Code')}: 1234',
-              style: const TextStyle(color: kMuted, fontSize: 12),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(t('Cancel')),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              idController.text.trim() == 'staff-demo' &&
-                  pinController.text == '1234',
-            ),
-            child: Text(t('Enter demo staff mode')),
-          ),
-        ],
-      ),
-    );
-    idController.dispose();
-    pinController.dispose();
-    if (allowed == false && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t('Demo login did not match. Try the sample ID and code.'),
-          ),
-        ),
-      );
-    }
-    return allowed == true;
+  Future<void> _reloadAll() async {
+    final bookings = await AppointmentService.loadAppointments();
+    final slots = await AppointmentService.loadAvailability();
+    if (!mounted) return;
+    setState(() {
+      _appointments = bookings;
+      _availability = slots;
+    });
   }
 
   Future<void> _loadPortalProgress() async {
@@ -186,44 +108,398 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       selectableDayPredicate: (date) =>
           date.weekday != DateTime.saturday && date.weekday != DateTime.sunday,
     );
-    if (selected != null) setState(() => _date = selected);
+    if (selected != null) {
+      setState(() {
+        _date = selected;
+        _filterByDate = true;
+      });
+    }
   }
 
-  Future<void> _bookSlot(Map<String, String> availableSlot) async {
+  List<String> _availableInstitutionsForCurrentType() {
+    final set = <String>{'All institutions'};
+    for (final slot in _availability) {
+      if (slot['serviceType'] == _serviceType &&
+          AppointmentService.remainingSeats(slot, _appointments) > 0) {
+        final inst = (slot['institution'] ?? '').trim();
+        if (inst.isNotEmpty) set.add(inst);
+      }
+    }
+    return set.toList();
+  }
+
+  Future<void> _requestSlotWithDialog(
+    Map<String, String> slot, {
+    String? titleOverride,
+    String? subtitleNotice,
+  }) async {
+    final nameController = TextEditingController();
+    final noteController = TextEditingController();
+    String? validationError;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final slotDate = DateTime.tryParse(slot['date'] ?? '');
+          final dateLabel = slotDate == null
+              ? ''
+              : MaterialLocalizations.of(context).formatMediumDate(slotDate);
+          final seatsLeft = AppointmentService.remainingSeats(
+            slot,
+            _appointments,
+          );
+
+          return AlertDialog(
+            title: Text(titleOverride ?? t('Confirm booking request')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (subtitleNotice != null) ...[
+                    Text(
+                      subtitleNotice,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: kTeal,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  Text(
+                    '${slot['institution']} · ${slot['location']}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  Text('${slot['service']}'),
+                  Text('$dateLabel · ${slot['slot']} · ${slot['counter']}'),
+                  Text('$seatsLeft ${t('places left')}'),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: nameController,
+                    decoration: InputDecoration(
+                      labelText: t('Your name'),
+                      hintText: t('e.g. Asha Kumar'),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: noteController,
+                    maxLines: 2,
+                    decoration: InputDecoration(
+                      labelText: t('Visit note (optional)'),
+                      hintText: t('Do not enter OTP, PIN, CVV, or password'),
+                    ),
+                  ),
+                  if (validationError != null) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      validationError!,
+                      style: TextStyle(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: Text(t('Cancel')),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final name = nameController.text.trim();
+                  final note = noteController.text.trim();
+                  if (name.isEmpty) {
+                    setDialogState(
+                      () => validationError = t('Please enter your name.'),
+                    );
+                    return;
+                  }
+                  final secret = SensitiveSecretGuard.detectSecretLeak(
+                    '$name $note',
+                  );
+                  if (secret != null) {
+                    setDialogState(() => validationError = secret);
+                    return;
+                  }
+                  Navigator.pop(dialogContext, true);
+                },
+                child: Text(t('Confirm & request')),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    final name = nameController.text.trim();
+    final note = noteController.text.trim();
+    nameController.dispose();
+    noteController.dispose();
+
+    if (confirmed != true) return;
+
     setState(() => _saving = true);
     try {
-      final booking = await AppointmentService.bookPublishedSlot(availableSlot);
-      await _loadAppointments();
-      await _loadAvailability();
+      final booking = await AppointmentService.requestPublishedSlot(
+        slot,
+        customerName: name,
+        customerNote: note,
+      );
+      await _reloadAll();
       if (!mounted) return;
       showDialog<void>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(t('Visit plan saved')),
+        builder: (ctx) => AlertDialog(
+          title: Text(t('Booking request submitted')),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('${t('Preparation token')}: ${booking['token']}'),
-              const SizedBox(height: 10),
+              Text('${t('Request ID')}: ${booking['requestId']}'),
+              const SizedBox(height: 6),
               Text(
                 t(
-                  'This is a FormSaathi demo token only. It does not reserve a real slot or give queue priority.',
+                  'Status: Pending staff approval. Your demo token will appear once staff accepts your request.',
                 ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                t(
+                  'Demo mode only: Stored locally on this device and not sent to an institution.',
+                ),
+                style: const TextStyle(color: kMuted, fontSize: 12),
               ),
             ],
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
+              onPressed: () => Navigator.pop(ctx),
               child: Text(t('Close')),
             ),
           ],
         ),
       );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$error')),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _openBookingAssistant() async {
+    var timePref = 'Any';
+    DateTime? preferredDate = _filterByDate ? _date : null;
+
+    final recommended = await showDialog<Map<String, String>?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          final candidate = AppointmentService.recommendBestSlot(
+            availability: _availability,
+            appointments: _appointments,
+            serviceType: _serviceType,
+            institution: _selectedInstitution == 'All institutions'
+                ? null
+                : _selectedInstitution,
+            service: _service == 'All services' ? null : _service,
+            preferredDate: preferredDate,
+            timePreference: timePref,
+          );
+          final candidateDate = candidate == null
+              ? null
+              : DateTime.tryParse(candidate['date'] ?? '');
+          final candidateDateLabel = candidateDate == null
+              ? ''
+              : MaterialLocalizations.of(context)
+                  .formatMediumDate(candidateDate);
+
+          return AlertDialog(
+            title: Text(t('Slot recommendation assistant')),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t(
+                      'Finds the earliest published slot with open capacity. Never invents availability.',
+                    ),
+                    style: const TextStyle(color: kMuted, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    t('Preferred time of day'),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    children: ['Any', 'Morning', 'Afternoon']
+                        .map(
+                          (pref) => ChoiceChip(
+                            label: Text(t(pref)),
+                            selected: timePref == pref,
+                            onSelected: (_) =>
+                                setDialogState(() => timePref = pref),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  if (candidate == null)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF3C7),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        t(
+                          'No published slot with available capacity matches these filters right now.',
+                        ),
+                      ),
+                    )
+                  else
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: kMint,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t('Recommended available slot'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: kTeal,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${candidate['institution']} · ${candidate['location']}',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          Text('${candidate['service']}'),
+                          Text(
+                            '$candidateDateLabel · ${candidate['slot']} · ${candidate['counter']}',
+                          ),
+                          Text(
+                            '${AppointmentService.remainingSeats(candidate, _appointments)} ${t('places left')}',
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, null),
+                child: Text(t('Close')),
+              ),
+              if (candidate != null)
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, candidate),
+                  child: Text(t('Review & confirm slot')),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+
+    if (recommended != null && mounted) {
+      await _requestSlotWithDialog(
+        recommended,
+        titleOverride: t('Confirm recommended slot'),
+        subtitleNotice: t('Assistant recommendation based on open capacity:'),
+      );
+    }
+  }
+
+  Future<void> _rescheduleAppointment(Map<String, String> appointment) async {
+    final openSlots = _availability.where((slot) {
+      return slot['id'] != appointment['availabilityId'] &&
+          AppointmentService.remainingSeats(slot, _appointments) > 0;
+    }).toList();
+
+    if (openSlots.isEmpty) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t('No other published slots with available capacity right now.'),
+          ),
+        ),
+      );
+      return;
+    }
+
+    final chosen = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(t('Choose another slot')),
+        content: SizedBox(
+          width: 420,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: openSlots.length,
+            itemBuilder: (context, index) {
+              final slot = openSlots[index];
+              final date = DateTime.tryParse(slot['date'] ?? '');
+              final dateLabel = date == null
+                  ? ''
+                  : MaterialLocalizations.of(context).formatMediumDate(date);
+              final seats = AppointmentService.remainingSeats(
+                slot,
+                _appointments,
+              );
+              return Card(
+                child: ListTile(
+                  title: Text('${slot['institution']} · ${slot['service']}'),
+                  subtitle: Text(
+                    '$dateLabel · ${slot['slot']} · ${slot['counter']} · $seats ${t('places left')}',
+                  ),
+                  onTap: () => Navigator.pop(ctx, slot),
+                ),
+              );
+            },
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(t('Cancel')),
+          ),
+        ],
+      ),
+    );
+
+    if (chosen == null) return;
+    await AppointmentService.rescheduleBooking(
+      appointment['requestId'] ?? appointment['token'] ?? '',
+      chosen,
+    );
+    await _reloadAll();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          t('Appointment rescheduled and sent for staff approval.'),
+        ),
+      ),
+    );
   }
 
   Future<void> _openPortal(String url) async {
@@ -250,94 +526,164 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     if (mounted) setState(() => _portalDone = value);
   }
 
-  List<FormCatalogueItem> get _publicForms =>
-      formCatalogueList.where((form) => form.isPublicService).toList();
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: kPaper,
-      appBar: AppBar(
-        title: Text(t('Visit planning & online steps')),
-        backgroundColor: Colors.white,
-      ),
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(18),
-          children: [
-            Text(
-              t('Plan your visit or prepare for an official online service.'),
-              style: const TextStyle(color: kMuted),
+    final a11y = AccessibilityService.instance;
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([a11y, appLanguageNotifier]),
+      builder: (context, _) {
+        final isHigh = a11y.isHighContrast;
+        final isDark = a11y.isDarkMode && !isHigh;
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
+
+        return Scaffold(
+          backgroundColor: bg,
+          appBar: AppBar(
+            title: Text(
+              t('Visit planning & online steps'),
+              style: TextStyle(color: textCol, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 14),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: SegmentedButton<int>(
-                segments: [
-                  ButtonSegment(
-                    value: 0,
-                    label: Text(t('Slots & tokens')),
-                    icon: const Icon(Icons.event_available_outlined),
+            backgroundColor: cardColor,
+            actions: [
+              TextButton.icon(
+                onPressed: () {
+                  Navigator.of(context)
+                      .push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const StaffLoginScreen(),
+                        ),
+                      )
+                      .then((_) => _reloadAll());
+                },
+                icon: Icon(Icons.support_agent_rounded, color: primary),
+                label: Text(
+                  t('Staff login'),
+                  style: TextStyle(color: primary, fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+          ),
+          body: SafeArea(
+            child: RefreshIndicator(
+              onRefresh: _reloadAll,
+              child: ListView(
+                padding: const EdgeInsets.all(18),
+                children: [
+                  Text(
+                    t(
+                      'Plan your visit or prepare for an official online service.',
+                    ),
+                    style: const TextStyle(color: kMuted),
                   ),
-                  ButtonSegment(
-                    value: 1,
-                    label: Text(t('Online verification')),
-                    icon: const Icon(Icons.verified_user_outlined),
+                  const SizedBox(height: 14),
+                  SegmentedButton<int>(
+                    segments: [
+                      ButtonSegment(
+                        value: 0,
+                        label: Text(t('Slots & tokens')),
+                        icon: const Icon(Icons.event_available_outlined),
+                      ),
+                      ButtonSegment(
+                        value: 1,
+                        label: Text(t('Online verification')),
+                        icon: const Icon(Icons.verified_user_outlined),
+                      ),
+                    ],
+                    selected: {_section},
+                    onSelectionChanged: (value) =>
+                        setState(() => _section = value.first),
                   ),
-                  ButtonSegment(
-                    value: 2,
-                    label: Text(t('Staff demo')),
-                    icon: const Icon(Icons.support_agent_rounded),
-                  ),
+                  const SizedBox(height: 16),
+                  if (_section == 0)
+                    _buildBookingSection(cardColor, textCol, primary)
+                  else
+                    _buildOnlineSection(cardColor, textCol),
                 ],
-                selected: {_section},
-                onSelectionChanged: (value) => _selectSection(value.first),
               ),
             ),
-            const SizedBox(height: 16),
-            if (_section == 0) _buildBookingSection(),
-            if (_section == 1) _buildOnlineSection(),
-            if (_section == 2) _buildStaffSection(),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildBookingSection() {
-    final options = _serviceType == 'Bank'
+  Widget _buildBookingSection(
+    Color cardColor,
+    Color textCol,
+    Color primary,
+  ) {
+    final institutions = _availableInstitutionsForCurrentType();
+    if (!institutions.contains(_selectedInstitution)) {
+      _selectedInstitution = 'All institutions';
+    }
+    final services = _serviceType == 'Bank'
         ? _bankServices
         : _governmentServices;
+    if (!services.contains(_service)) {
+      _service = 'All services';
+    }
+
     final visitSlots = _availability.where((entry) {
-      final slotDate = DateTime.tryParse(entry['date'] ?? '');
+      if (entry['serviceType'] != _serviceType) return false;
+      if (_selectedInstitution != 'All institutions' &&
+          entry['institution'] != _selectedInstitution) {
+        return false;
+      }
+      if (_service != 'All services' && entry['service'] != _service) {
+        return false;
+      }
+      if (_filterByDate) {
+        final slotDate = DateTime.tryParse(entry['date'] ?? '');
+        if (slotDate == null || !DateUtils.isSameDay(slotDate, _date)) {
+          return false;
+        }
+      }
       final query = _searchController.text.trim().toLowerCase();
-      final matchesLocation =
-          query.isEmpty ||
-          '${entry['institution']} ${entry['location']}'.toLowerCase().contains(
-            query,
-          );
-      return entry['serviceType'] == _serviceType &&
-          entry['service'] == _service &&
-          slotDate != null &&
-          DateUtils.isSameDay(slotDate, _date) &&
-          matchesLocation &&
-          _remainingSeats(entry) > 0;
+      if (query.isNotEmpty &&
+          !'${entry['institution']} ${entry['location']}'
+              .toLowerCase()
+              .contains(query)) {
+        return false;
+      }
+      return AppointmentService.remainingSeats(entry, _appointments) > 0;
     }).toList();
+
     final dayLabel = MaterialLocalizations.of(context).formatMediumDate(_date);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _notice(
           Icons.people_alt_outlined,
-          'Demo booking board',
-          'Slots published in Staff demo mode appear here on this device. A real booking needs the institution’s approved appointment system.',
+          'Demo booking board · Local device only',
+          'Shows only slots published by staff in Staff Demo Mode on this device. Live multi-device booking requires a configured backend.',
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _serviceType,
           decoration: InputDecoration(
             labelText: t('Service provider'),
-            border: const OutlineInputBorder(),
           ),
           items: ['Bank', 'Government service center']
               .map(
@@ -349,33 +695,67 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             if (value == null) return;
             setState(() {
               _serviceType = value;
-              _service = value == 'Bank'
-                  ? _bankServices.first
-                  : _governmentServices.first;
+              _selectedInstitution = 'All institutions';
+              _service = 'All services';
             });
           },
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          initialValue: _selectedInstitution,
+          decoration: InputDecoration(
+            labelText: t('Branch or office'),
+          ),
+          items: institutions
+              .map(
+                (value) => DropdownMenuItem(
+                  value: value,
+                  child: Text(t(value)),
+                ),
+              )
+              .toList(),
+          onChanged: (value) => setState(
+            () => _selectedInstitution = value ?? 'All institutions',
+          ),
         ),
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           initialValue: _service,
           decoration: InputDecoration(
             labelText: t('What do you need to do?'),
-            border: const OutlineInputBorder(),
           ),
-          items: options
+          items: services
               .map(
                 (value) =>
                     DropdownMenuItem(value: value, child: Text(t(value))),
               )
               .toList(),
           onChanged: (value) =>
-              setState(() => _service = value ?? options.first),
+              setState(() => _service = value ?? 'All services'),
         ),
         const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _chooseDate,
-          icon: const Icon(Icons.calendar_month_outlined),
-          label: Text('${t('Choose visit date')}: $dayLabel'),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _chooseDate,
+                icon: const Icon(Icons.calendar_month_outlined),
+                label: Text(
+                  _filterByDate
+                      ? '${t('Date')}: $dayLabel'
+                      : t('Filter by date (Any)'),
+                ),
+              ),
+            ),
+            if (_filterByDate) ...[
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip: t('Show all dates'),
+                onPressed: () => setState(() => _filterByDate = false),
+                icon: const Icon(Icons.clear_rounded),
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 10),
         TextField(
@@ -383,60 +763,71 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           decoration: InputDecoration(
             labelText: t('Search institution or area'),
             prefixIcon: const Icon(Icons.search_rounded),
-            border: const OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() {}),
         ),
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          onPressed: _openBookingAssistant,
+          icon: Icon(Icons.assistant_rounded, color: primary),
+          label: Text(t('Recommend a slot (Assistant)')),
+        ),
         const SizedBox(height: 18),
         Text(
-          t('Slots published by demo staff'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          t('Available published slots'),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: textCol,
+          ),
         ),
         const SizedBox(height: 8),
         if (visitSlots.isEmpty)
           Text(
             t(
-              'No open slots for this service and date. Staff can publish a demo slot.',
+              'No open slots are currently published for this selection. Staff can publish slots in Staff login.',
             ),
             style: const TextStyle(color: kMuted),
           )
         else
-          ...visitSlots.map(_customerSlotCard),
-        const SizedBox(height: 18),
+          ...visitSlots.map((slot) => _customerSlotCard(slot, cardColor, textCol)),
+        const SizedBox(height: 20),
         Text(
-          t('Saved visit plans'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          t('My appointments & tokens'),
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+            color: textCol,
+          ),
         ),
         const SizedBox(height: 8),
         if (_appointments.isEmpty)
           Text(
-            t('Your saved visit plans will appear here.'),
+            t('Your appointment requests and tokens will appear here.'),
             style: const TextStyle(color: kMuted),
           )
         else
-          ..._appointments.reversed.map(_appointmentCard),
+          ..._appointments.reversed.map(
+            (a) => _appointmentCard(a, cardColor, textCol, primary),
+          ),
       ],
     );
   }
 
-  int _remainingSeats(Map<String, String> slot) {
-    final capacity = int.tryParse(slot['capacity'] ?? '') ?? 0;
-    final booked = _appointments
-        .where(
-          (appointment) =>
-              appointment['availabilityId'] == slot['id'] &&
-              appointment['status'] != 'Cancelled',
-        )
-        .length;
-    return (capacity - booked).clamp(0, capacity).toInt();
-  }
-
-  Widget _customerSlotCard(Map<String, String> slot) {
+  Widget _customerSlotCard(
+    Map<String, String> slot,
+    Color cardColor,
+    Color textCol,
+  ) {
     final slotDate = DateTime.tryParse(slot['date'] ?? '');
     final dateLabel = slotDate == null
         ? ''
         : MaterialLocalizations.of(context).formatMediumDate(slotDate);
+    final seatsLeft = AppointmentService.remainingSeats(slot, _appointments);
+
     return Card(
+      color: cardColor,
+      margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -444,20 +835,26 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           children: [
             Text(
               slot['institution'] ?? '',
-              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+              style: TextStyle(
+                fontWeight: FontWeight.bold,
+                fontSize: 16,
+                color: textCol,
+              ),
             ),
             Text('${slot['location']} · $dateLabel'),
-            Text('${slot['slot']} · ${t(slot['counter'] ?? 'Counter 1')}'),
-            Text('${_remainingSeats(slot)} ${t('places left')}'),
-            const SizedBox(height: 8),
+            Text(
+              '${slot['service']} · ${slot['slot']} · ${t(slot['counter'] ?? 'Counter 1')}',
+            ),
+            Text('$seatsLeft ${t('places left')}'),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: _saving || _remainingSeats(slot) == 0
+                onPressed: _saving || seatsLeft == 0
                     ? null
-                    : () => _bookSlot(slot),
+                    : () => _requestSlotWithDialog(slot),
                 icon: const Icon(Icons.confirmation_num_outlined),
-                label: Text(t('Book this demo slot')),
+                label: Text(t('Request demo slot')),
               ),
             ),
           ],
@@ -466,12 +863,28 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
-  Widget _appointmentCard(Map<String, String> appointment) {
+  Widget _appointmentCard(
+    Map<String, String> appointment,
+    Color cardColor,
+    Color textCol,
+    Color primary,
+  ) {
     final parsedDate = DateTime.tryParse(appointment['date'] ?? '');
     final dateText = parsedDate == null
         ? ''
         : MaterialLocalizations.of(context).formatMediumDate(parsedDate);
+    final status = appointment['status'] ?? AppointmentService.statusPending;
+    final token = appointment['token'] ?? '';
+    final declineReason = appointment['declineReason'] ?? '';
+    final canCancel =
+        status == AppointmentService.statusPending ||
+        status == AppointmentService.statusBooked;
+    final canReschedule =
+        canCancel || status == AppointmentService.statusDeclined;
+
     return Card(
+      color: cardColor,
+      margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(14),
         child: Column(
@@ -479,401 +892,107 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.confirmation_number_outlined, color: kTeal),
+                Icon(Icons.confirmation_number_outlined, color: primary),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    appointment['token'] ?? '',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                IconButton(
-                  tooltip: t('Remove plan'),
-                  onPressed: () async {
-                    await AppointmentService.cancel(appointment['token'] ?? '');
-                    await _loadAppointments();
-                  },
-                  icon: const Icon(Icons.delete_outline),
-                ),
-              ],
-            ),
-            Text('${appointment['service']} · ${appointment['institution']}'),
-            Text(
-              '${appointment['location']} · $dateText · ${appointment['slot']} · ${appointment['counter']}',
-            ),
-            Text(
-              '${t('Status')}: ${t(appointment['status'] ?? 'Booked')}',
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-            Text(
-              t('Demo token only — not an official queue token.'),
-              style: const TextStyle(color: kMuted, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStaffSection() {
-    final options = _serviceType == 'Bank'
-        ? _bankServices
-        : _governmentServices;
-    final queue = List<Map<String, String>>.of(_appointments)
-      ..sort((a, b) => (a['token'] ?? '').compareTo(b['token'] ?? ''));
-    final dateLabel = MaterialLocalizations.of(context).formatMediumDate(_date);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _notice(
-          Icons.admin_panel_settings_outlined,
-          'Staff demo desk',
-          'Publish slots for the customer view, then follow each demo token from booking to counter service. This staff board is stored on this device only.',
-        ),
-        const SizedBox(height: 12),
-        Text(
-          t('Publish a visit slot'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 8),
-        DropdownButtonFormField<String>(
-          initialValue: _serviceType,
-          decoration: InputDecoration(
-            labelText: t('Service provider'),
-            border: const OutlineInputBorder(),
-          ),
-          items: ['Bank', 'Government service center']
-              .map(
-                (value) =>
-                    DropdownMenuItem(value: value, child: Text(t(value))),
-              )
-              .toList(),
-          onChanged: (value) {
-            if (value == null) return;
-            setState(() {
-              _serviceType = value;
-              _service = value == 'Bank'
-                  ? _bankServices.first
-                  : _governmentServices.first;
-            });
-          },
-        ),
-        const SizedBox(height: 10),
-        DropdownButtonFormField<String>(
-          initialValue: _service,
-          decoration: InputDecoration(
-            labelText: t('Service'),
-            border: const OutlineInputBorder(),
-          ),
-          items: options
-              .map(
-                (value) =>
-                    DropdownMenuItem(value: value, child: Text(t(value))),
-              )
-              .toList(),
-          onChanged: (value) =>
-              setState(() => _service = value ?? options.first),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _institutionController,
-          decoration: InputDecoration(
-            labelText: t('Bank or office name'),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 10),
-        TextField(
-          controller: _locationController,
-          decoration: InputDecoration(
-            labelText: t('Area or branch location'),
-            border: const OutlineInputBorder(),
-          ),
-        ),
-        const SizedBox(height: 8),
-        OutlinedButton.icon(
-          onPressed: _chooseDate,
-          icon: const Icon(Icons.calendar_month_outlined),
-          label: Text('${t('Slot date')}: $dateLabel'),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          t('Choose time'),
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: _slots
-              .map(
-                (slot) => ChoiceChip(
-                  label: Text(slot),
-                  selected: slot == _selectedSlot,
-                  onSelected: (_) => setState(() => _selectedSlot = slot),
-                ),
-              )
-              .toList(),
-        ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: DropdownButtonFormField<String>(
-                initialValue: _publishCounter,
-                decoration: InputDecoration(
-                  labelText: t('Counter'),
-                  border: const OutlineInputBorder(),
-                ),
-                items: List.generate(6, (index) => 'Counter ${index + 1}')
-                    .map(
-                      (value) =>
-                          DropdownMenuItem(value: value, child: Text(t(value))),
-                    )
-                    .toList(),
-                onChanged: (value) =>
-                    setState(() => _publishCounter = value ?? 'Counter 1'),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: TextField(
-                controller: _capacityController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  labelText: t('Places'),
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        FilledButton.icon(
-          onPressed: _publishSlot,
-          icon: const Icon(Icons.publish_rounded),
-          label: Text(t('Publish demo slot')),
-        ),
-        const SizedBox(height: 18),
-        Text(
-          t('Published slots'),
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 6),
-        if (_availability.isEmpty)
-          Text(
-            t('No demo slots published yet.'),
-            style: const TextStyle(color: kMuted),
-          )
-        else
-          ..._availability.map(_staffSlotCard),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                t('Token queue'),
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            Text(
-              '${_appointments.where((a) => a['status'] != 'Completed').length} ${t('open')}',
-              style: const TextStyle(color: kTeal, fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        if (_appointments.isEmpty)
-          Text(
-            t('Customer bookings will appear here.'),
-            style: const TextStyle(color: kMuted),
-          )
-        else
-          ...queue.map(_staffBookingCard),
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: () => setState(() {
-            _staffLoggedIn = false;
-            _section = 0;
-          }),
-          icon: const Icon(Icons.logout_rounded),
-          label: Text(t('Exit staff demo mode')),
-        ),
-      ],
-    );
-  }
-
-  Future<void> _publishSlot() async {
-    final capacity = int.tryParse(_capacityController.text.trim());
-    if (_institutionController.text.trim().isEmpty ||
-        _locationController.text.trim().isEmpty ||
-        capacity == null ||
-        capacity < 1 ||
-        capacity > 200) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            t('Enter an office, area and a capacity from 1 to 200.'),
-          ),
-        ),
-      );
-      return;
-    }
-    final duplicate = _availability.any(
-      (slot) =>
-          slot['serviceType'] == _serviceType &&
-          slot['service'] == _service &&
-          slot['institution']?.toLowerCase() ==
-              _institutionController.text.trim().toLowerCase() &&
-          slot['location']?.toLowerCase() ==
-              _locationController.text.trim().toLowerCase() &&
-          slot['slot'] == _selectedSlot &&
-          slot['counter'] == _publishCounter &&
-          DateUtils.isSameDay(DateTime.tryParse(slot['date'] ?? ''), _date),
-    );
-    if (duplicate) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t('This demo slot is already published.'))),
-      );
-      return;
-    }
-    await AppointmentService.publishAvailability(
-      serviceType: _serviceType,
-      service: _service,
-      institution: _institutionController.text.trim(),
-      location: _locationController.text.trim(),
-      date: _date,
-      slot: _selectedSlot,
-      counter: _publishCounter,
-      capacity: capacity,
-    );
-    await _loadAvailability();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t('Demo slot published for customer view.'))),
-    );
-  }
-
-  Widget _staffSlotCard(Map<String, String> slot) {
-    final date = DateTime.tryParse(slot['date'] ?? '');
-    final dateLabel = date == null
-        ? ''
-        : MaterialLocalizations.of(context).formatMediumDate(date);
-    final activeBookings = _appointments.any(
-      (booking) =>
-          booking['availabilityId'] == slot['id'] &&
-          booking['status'] != 'Completed',
-    );
-    return Card(
-      child: ListTile(
-        title: Text(
-          '${slot['institution']} · ${slot['service']}',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: Text(
-          '${slot['location']} · $dateLabel · ${slot['slot']} · ${slot['counter']} · ${_remainingSeats(slot)}/${slot['capacity']} ${t('places left')}',
-        ),
-        trailing: IconButton(
-          tooltip: t('Remove slot'),
-          onPressed: activeBookings
-              ? null
-              : () async {
-                  await AppointmentService.removeAvailability(slot['id'] ?? '');
-                  await _loadAvailability();
-                },
-          icon: const Icon(Icons.delete_outline_rounded),
-        ),
-      ),
-    );
-  }
-
-  Widget _staffBookingCard(Map<String, String> booking) {
-    final status = booking['status'] ?? 'Booked';
-    final availabilityId = booking['availabilityId'];
-    final counterBusy = _appointments.any(
-      (other) =>
-          other['availabilityId'] == availabilityId &&
-          other['token'] != booking['token'] &&
-          other['status'] == 'Called to counter',
-    );
-    final arrivedInQueue =
-        _appointments
-            .where(
-              (other) =>
-                  other['availabilityId'] == availabilityId &&
-                  other['status'] == 'Arrived',
-            )
-            .map((other) => other['token'] ?? '')
-            .toList()
-          ..sort();
-    final isNextArrived =
-        arrivedInQueue.isEmpty || arrivedInQueue.first == booking['token'];
-    final next = switch (status) {
-      'Booked' => 'Arrived',
-      'Arrived' => 'Called to counter',
-      'Called to counter' => 'Completed',
-      _ => null,
-    };
-    final action = switch (status) {
-      'Booked' => 'Mark customer arrived',
-      'Arrived' => 'Call to counter',
-      'Called to counter' => 'Mark service completed',
-      _ => '',
-    };
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.confirmation_number_outlined, color: kTeal),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    booking['token'] ?? '',
-                    style: const TextStyle(
+                    token.isNotEmpty
+                        ? '${t('Token')}: $token'
+                        : '${t('Request')}: ${appointment['requestId'] ?? ''}',
+                    style: TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 16,
+                      color: textCol,
                     ),
                   ),
                 ),
                 Chip(label: Text(t(status))),
               ],
             ),
-            Text('${booking['service']} · ${booking['institution']}'),
-            Text('${booking['slot']} · ${booking['counter']}'),
-            if (next != null) ...[
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed:
-                      status == 'Arrived' && (counterBusy || !isNextArrived)
-                      ? null
-                      : () async {
-                          await AppointmentService.updateBookingStatus(
-                            booking['token'] ?? '',
-                            next,
-                          );
-                          await _loadAppointments();
-                          await _loadAvailability();
-                        },
-                  icon: const Icon(Icons.arrow_forward_rounded),
-                  label: Text(
-                    t(
-                      status == 'Arrived' && counterBusy
-                          ? 'Counter is serving another token.'
-                          : status == 'Arrived' && !isNextArrived
-                          ? 'Wait for earlier tokens.'
-                          : action,
-                    ),
+            if ((appointment['customerName'] ?? '').isNotEmpty)
+              Text(
+                appointment['customerName']!,
+                style: TextStyle(fontWeight: FontWeight.w600, color: textCol),
+              ),
+            Text('${appointment['service']} · ${appointment['institution']}'),
+            Text(
+              '${appointment['location']} · $dateText · ${appointment['slot']} · ${appointment['counter']}',
+            ),
+            if (status == AppointmentService.statusPending)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text(
+                  t(
+                    'Waiting for staff approval. Your demo token will appear once accepted.',
+                  ),
+                  style: const TextStyle(color: kMuted, fontSize: 12),
+                ),
+              ),
+            if (status == AppointmentService.statusDeclined)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFEBEE),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  declineReason.isEmpty
+                      ? t(
+                          'Declined by staff. Please choose another available slot.',
+                        )
+                      : declineReason,
+                  style: TextStyle(
+                    color: Colors.red.shade900,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 12.5,
                   ),
                 ),
+              ),
+            if (token.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  t('Demo token only — not an official queue token.'),
+                  style: const TextStyle(color: kMuted, fontSize: 12),
+                ),
+              ),
+            if (canCancel || canReschedule) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  if (canReschedule)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => _rescheduleAppointment(appointment),
+                        icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                        label: Text(
+                          status == AppointmentService.statusDeclined
+                              ? t('Choose another slot')
+                              : t('Reschedule'),
+                        ),
+                      ),
+                    ),
+                  if (canReschedule && canCancel) const SizedBox(width: 8),
+                  if (canCancel)
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.red,
+                          side: const BorderSide(color: Colors.red),
+                        ),
+                        onPressed: () async {
+                          await AppointmentService.cancel(
+                            appointment['requestId'] ??
+                                appointment['token'] ??
+                                '',
+                          );
+                          await _reloadAll();
+                        },
+                        icon: const Icon(Icons.cancel_outlined, size: 18),
+                        label: Text(t('Cancel')),
+                      ),
+                    ),
+                ],
               ),
             ],
           ],
@@ -882,7 +1001,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
-  Widget _buildOnlineSection() {
+  Widget _buildOnlineSection(Color cardColor, Color textCol) {
     final forms = _publicForms;
     final docs = _verificationForm.documents;
     return Column(
@@ -898,7 +1017,6 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           initialValue: _verificationServiceId,
           decoration: InputDecoration(
             labelText: t('Choose a government service'),
-            border: const OutlineInputBorder(),
           ),
           items: forms
               .map(
@@ -921,7 +1039,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         const SizedBox(height: 12),
         Text(
           t('Prepare these documents'),
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.bold,
+            color: textCol,
+          ),
         ),
         ...docs.map((document) {
           final selected = _checkedDocuments.contains(document.name);
@@ -944,11 +1066,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           title: 'Karnataka Seva One',
           subtitle: 'Government of Karnataka service portal',
           url: 'https://sevaone.karnataka.gov.in/services/',
+          cardColor: cardColor,
         ),
         _portalCard(
           title: 'UIDAI appointment booking',
           subtitle: 'Aadhaar appointment and update services',
           url: 'https://bookappointment.uidai.gov.in/',
+          cardColor: cardColor,
         ),
         const SizedBox(height: 8),
         CheckboxListTile(
@@ -977,8 +1101,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     required String title,
     required String subtitle,
     required String url,
+    required Color cardColor,
   }) {
     return Card(
+      color: cardColor,
       child: ListTile(
         leading: const Icon(Icons.open_in_new_rounded, color: kTeal),
         title: Text(t(title)),

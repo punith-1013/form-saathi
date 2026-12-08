@@ -76,7 +76,21 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('FormSaathi'), findsOneWidget);
+    expect(
+      find.textContaining('FormSaathi is not an official bank or government app'),
+      findsOneWidget,
+    );
+
+    // Step 1: Banking category -> Open a savings account
+    await tester.tap(find.text('Banking'));
+    await tester.pumpAndSettle();
     expect(find.text('Open a savings account'), findsOneWidget);
+
+    // Switch back to Step 1 and choose Government services
+    await tester.tap(find.text('Change'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Government services'));
+    await tester.pumpAndSettle();
     expect(find.text('Seva Sindhu - Caste & Income Certificate'), findsOneWidget);
 
     // Tap on Karnataka Seva Sindhu Form
@@ -212,19 +226,45 @@ void main() {
     await tester.tap(a11yButton);
     await tester.pumpAndSettle();
 
+    expect(find.text('Dark mode'), findsOneWidget);
     expect(find.text('High Contrast Mode'), findsOneWidget);
     expect(find.text('Auto-read Questions Aloud'), findsOneWidget);
 
-    // Toggle High Contrast
+    // Toggle Dark Mode and High Contrast Mode
     final a11y = AccessibilityService.instance;
+    expect(a11y.isDarkMode, isFalse);
     expect(a11y.isHighContrast, isFalse);
 
     final switches = find.byType(Switch);
-    expect(switches, findsNWidgets(2));
+    expect(switches, findsNWidgets(3));
 
-    await tester.tap(switches.first);
+    await tester.tap(find.widgetWithText(SwitchListTile, 'Dark mode'));
+    await tester.pumpAndSettle();
+    expect(a11y.isDarkMode, isTrue);
+
+    await tester.tap(find.widgetWithText(SwitchListTile, 'High Contrast Mode'));
+    await tester.pumpAndSettle();
+    expect(a11y.isHighContrast, isTrue);
+  });
+
+  testWidgets('Small-screen layout at 1.5x text scale renders without overflow',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await AccessibilityService.instance.setTextScale(1.5);
+    await tester.pumpWidget(const FormSaathiApp());
     await tester.pumpAndSettle();
 
-    expect(a11y.isHighContrast, isTrue);
+    expect(find.text('Get Started'), findsOneWidget);
+    await tester.ensureVisible(find.text('Get Started'));
+    await tester.tap(find.text('Get Started'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('FormSaathi'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Banking'), 200);
+    expect(find.text('Banking'), findsOneWidget);
   });
 }

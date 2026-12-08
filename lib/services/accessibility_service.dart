@@ -88,6 +88,15 @@ class AccessibilityService extends ChangeNotifier {
 
     return ThemeData(
       useMaterial3: true,
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: _ReducedMotionAwarePageTransitionsBuilder(),
+          TargetPlatform.iOS: _ReducedMotionAwarePageTransitionsBuilder(),
+          TargetPlatform.windows: _ReducedMotionAwarePageTransitionsBuilder(),
+          TargetPlatform.macOS: _ReducedMotionAwarePageTransitionsBuilder(),
+          TargetPlatform.linux: _ReducedMotionAwarePageTransitionsBuilder(),
+        },
+      ),
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         primary: primaryColor,
@@ -188,6 +197,42 @@ class AccessibilityService extends ChangeNotifier {
               ? const BorderSide(color: Colors.black, width: 1.5)
               : BorderSide.none,
         ),
+      ),
+    );
+  }
+}
+
+/// Subtle fade + slight vertical slide page transition that automatically
+/// disables motion when the OS or Accessibility settings request reduced motion.
+class _ReducedMotionAwarePageTransitionsBuilder extends PageTransitionsBuilder {
+  const _ReducedMotionAwarePageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return child;
+    }
+
+    final curved = CurvedAnimation(
+      parent: animation,
+      curve: Curves.easeOutCubic,
+      reverseCurve: Curves.easeInCubic,
+    );
+
+    return FadeTransition(
+      opacity: curved,
+      child: SlideTransition(
+        position: Tween<Offset>(
+          begin: const Offset(0, 0.025),
+          end: Offset.zero,
+        ).animate(curved),
+        child: child,
       ),
     );
   }

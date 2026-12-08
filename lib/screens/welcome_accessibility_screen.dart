@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/form_catalogue_data.dart';
 import '../services/accessibility_service.dart';
+import '../services/storage_service.dart';
 import 'home_screen.dart';
 
 /// First-time onboarding / accessibility welcome screen.
@@ -17,9 +18,27 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
       builder: (context, _) {
         final isKn = appLanguageNotifier.value == 'kn';
         final isHigh = a11y.isHighContrast;
-        final bg = isHigh ? Colors.white : kPaper;
-        final textCol = isHigh ? Colors.black : kInk;
-        final primary = isHigh ? kHighContrastPrimary : kTeal;
+        final isDark = a11y.isDarkMode && !isHigh;
+        final bg = isHigh
+            ? Colors.white
+            : isDark
+            ? const Color(0xFF101817)
+            : kPaper;
+        final cardColor = isHigh
+            ? const Color(0xFFF0F0F0)
+            : isDark
+            ? const Color(0xFF1C2928)
+            : Colors.white;
+        final textCol = isHigh
+            ? Colors.black
+            : isDark
+            ? const Color(0xFFE7F2F0)
+            : kInk;
+        final primary = isHigh
+            ? kHighContrastPrimary
+            : isDark
+            ? const Color(0xFF72D8CB)
+            : kTeal;
 
         return Scaffold(
           backgroundColor: bg,
@@ -77,7 +96,7 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
 
                   // Language Selection
                   Card(
-                    color: isHigh ? const Color(0xFFF0F0F0) : Colors.white,
+                    color: cardColor,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -121,7 +140,7 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
 
                   // Quick Accessibility Preferences Card
                   Card(
-                    color: isHigh ? const Color(0xFFF0F0F0) : Colors.white,
+                    color: cardColor,
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -135,12 +154,14 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
                                 size: 22,
                               ),
                               const SizedBox(width: 8),
-                              Text(
-                                t('Accessibility Settings'),
-                                style: TextStyle(
-                                  fontSize: 16 * a11y.textScale,
-                                  fontWeight: FontWeight.bold,
-                                  color: textCol,
+                              Expanded(
+                                child: Text(
+                                  t('Accessibility Settings'),
+                                  style: TextStyle(
+                                    fontSize: 16 * a11y.textScale,
+                                    fontWeight: FontWeight.bold,
+                                    color: textCol,
+                                  ),
                                 ),
                               ),
                             ],
@@ -218,7 +239,45 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 16),
+
+                  // Independent Project Notice
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isHigh
+                          ? const Color(0xFFF0F0F0)
+                          : isDark
+                          ? const Color(0xFF162523)
+                          : const Color(0xFFF0FDFA),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isHigh
+                            ? Colors.black
+                            : primary.withValues(alpha: 0.35),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline_rounded, color: primary, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            isKn
+                                ? 'ಸ್ವತಂತ್ರ ಯೋಜನೆ — FormSaathi ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಅಥವಾ ಸರ್ಕಾರಿ ಆ್ಯಪ್ ಅಲ್ಲ. ನಿಮ್ಮ ಡ್ರಾಫ್ಟ್ ಮತ್ತು ಸ್ಕ್ಯಾನ್‌ಗಳು ಈ ಸಾಧನದಲ್ಲೇ ಉಳಿಯುತ್ತವೆ.'
+                                : 'Independent project — FormSaathi is not an official bank or government app. Your drafts and scans stay on this device.',
+                            style: TextStyle(
+                              fontSize: 12.5 * a11y.textScale,
+                              color: textCol,
+                              height: 1.35,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // Get Started CTA
                   Semantics(
@@ -276,7 +335,15 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
         child: OutlinedButton(
           style: OutlinedButton.styleFrom(
             backgroundColor: isSelected ? primary : Colors.transparent,
-            foregroundColor: isSelected ? Colors.white : Colors.black87,
+            foregroundColor: isSelected
+                ? (AccessibilityService.instance.isDarkMode &&
+                          !AccessibilityService.instance.isHighContrast
+                      ? const Color(0xFF101817)
+                      : Colors.white)
+                : (AccessibilityService.instance.isDarkMode &&
+                          !AccessibilityService.instance.isHighContrast
+                      ? const Color(0xFFE7F2F0)
+                      : Colors.black87),
             side: BorderSide(
               color: isSelected ? primary : Colors.grey.shade400,
               width: isSelected ? 2 : 1,
@@ -285,7 +352,10 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(10),
             ),
           ),
-          onPressed: () => appLanguageNotifier.value = code,
+          onPressed: () {
+            appLanguageNotifier.value = code;
+            StorageService.saveLanguage(code);
+          },
           child: Text(
             label,
             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
@@ -308,7 +378,13 @@ class WelcomeAccessibilityScreen extends StatelessWidget {
         child: OutlinedButton(
           style: OutlinedButton.styleFrom(
             backgroundColor: isSelected ? primary : Colors.transparent,
-            foregroundColor: isSelected ? Colors.white : Colors.black87,
+            foregroundColor: isSelected
+                ? (a11y.isDarkMode && !a11y.isHighContrast
+                      ? const Color(0xFF101817)
+                      : Colors.white)
+                : (a11y.isDarkMode && !a11y.isHighContrast
+                      ? const Color(0xFFE7F2F0)
+                      : Colors.black87),
             side: BorderSide(
               color: isSelected ? primary : Colors.grey.shade400,
               width: isSelected ? 2 : 1,
