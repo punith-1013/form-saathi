@@ -2,13 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/form_catalogue_data.dart';
 import '../services/accessibility_service.dart';
+import '../services/appointment_service.dart';
+import '../services/backend_config.dart';
 import 'staff_dashboard_screen.dart';
 
-/// Separate Staff Login screen with demo-only credentials.
-///
-/// Staff self-registration is intentionally disabled: in a live deployment,
-/// staff accounts must be provisioned by an institution administrator through
-/// an authenticated backend.
+/// Staff sign-in uses institution-provisioned Supabase Auth accounts.
 class StaffLoginScreen extends StatefulWidget {
   const StaffLoginScreen({super.key});
 
@@ -17,217 +15,361 @@ class StaffLoginScreen extends StatefulWidget {
 }
 
 class _StaffLoginScreenState extends State<StaffLoginScreen> {
-  static const _demoStaffId = 'staff-demo';
-  static const _demoStaffCode = '1234';
-
-  final _idController = TextEditingController();
-  final _codeController = TextEditingController();
-  bool _obscureCode = true;
+  final _nameController = TextEditingController();
+  final _institutionController = TextEditingController();
+  final _locationController = TextEditingController();
+  final _emailController = TextEditingController();
+  final _otpController = TextEditingController();
+  bool _registering = false;
+  bool _awaitingOtp = false;
+  bool _working = false;
   String? _error;
+  String? _notice;
 
   @override
   void dispose() {
-    _idController.dispose();
-    _codeController.dispose();
+    _nameController.dispose();
+    _institutionController.dispose();
+    _locationController.dispose();
+    _emailController.dispose();
+    _otpController.dispose();
     super.dispose();
   }
 
-  void _attemptLogin() {
-    final id = _idController.text.trim();
-    final code = _codeController.text;
+  Future<void> _attemptLogin() async {
+    await _sendLoginOtp();
+  }
 
-    if (id != _demoStaffId || code != _demoStaffCode) {
-      setState(() {
-        _error = t('Demo login did not match. Try the sample ID and code.');
-      });
+  Future<void> _createStaffAccount() async {
+    if (_working) return;
+    final name = _nameController.text.trim();
+    final institution = _institutionController.text.trim();
+    final location = _locationController.text.trim();
+    final email = _emailController.text.trim();
+    if ([name, institution, location, email].any((v) => v.isEmpty)) {
+      setState(() => _error = t('Complete every profile field.'));
       return;
     }
+    setState(() {
+      _working = true;
+      _error = null;
+      _notice = null;
+    });
+    try {
+      await AppointmentService.registerStaff(
+        fullName: name,
+        institution: institution,
+        location: location,
+        email: email,
+      );
+      if (!mounted) return;
+      setState(() {
+        _notice = t(
+          'We sent a one-time code to your email. Enter it below to finish creating your staff profile.',
+        );
+        _awaitingOtp = true;
+      });
+    } catch (error) {
+      if (mounted) setState(() => _error = _friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
 
-    setState(() => _error = null);
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute<void>(
-        builder: (_) => const StaffDashboardScreen(),
-      ),
-    );
+  Future<void> _sendLoginOtp() async {
+    if (_working) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      await AppointmentService.sendStaffLoginOtp(
+        _emailController.text.trim(),
+      );
+      if (mounted) {
+        setState(() {
+          _awaitingOtp = true;
+          _notice = t('Enter the one-time code sent to your work email.');
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = _friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  Future<void> _verifyOtp() async {
+    if (_working) return;
+    setState(() {
+      _working = true;
+      _error = null;
+    });
+    try {
+      if (_registering) {
+        await AppointmentService.verifyStaffSignupOtp(
+          email: _emailController.text,
+          token: _otpController.text,
+        );
+      } else {
+        await AppointmentService.verifyStaffLoginOtp(
+          email: _emailController.text,
+          token: _otpController.text,
+        );
+      }
+      if (mounted) {
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => const StaffDashboardScreen(),
+          ),
+        );
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = _friendlyError(error));
+    } finally {
+      if (mounted) setState(() => _working = false);
+    }
+  }
+
+  String _friendlyError(Object error) {
+    final message = error.toString().replaceFirst('Exception: ', '');
+    return message;
   }
 
   @override
   Widget build(BuildContext context) {
     final a11y = AccessibilityService.instance;
-
     return ListenableBuilder(
       listenable: Listenable.merge([a11y, appLanguageNotifier]),
       builder: (context, _) {
-        final isHigh = a11y.isHighContrast;
-        final isDark = a11y.isDarkMode && !isHigh;
-        final bg = isHigh
+        final high = a11y.isHighContrast;
+        final dark = a11y.isDarkMode && !high;
+        final background = high
             ? Colors.white
-            : isDark
+            : dark
             ? const Color(0xFF101817)
             : kPaper;
-        final cardColor = isHigh
+        final card = high
             ? const Color(0xFFF0F0F0)
-            : isDark
+            : dark
             ? const Color(0xFF1C2928)
             : Colors.white;
-        final textCol = isHigh
+        final text = high
             ? Colors.black
-            : isDark
+            : dark
             ? const Color(0xFFE7F2F0)
             : kInk;
-        final primary = isHigh
-            ? kHighContrastPrimary
-            : isDark
-            ? const Color(0xFF72D8CB)
-            : kTeal;
-
         return Scaffold(
-          backgroundColor: bg,
+          backgroundColor: background,
           appBar: AppBar(
-            backgroundColor: cardColor,
+            backgroundColor: card,
             title: Text(
-              t('Staff login (demo)'),
-              style: TextStyle(color: textCol, fontWeight: FontWeight.bold),
+              t(_registering ? 'Create staff profile' : 'Staff sign in'),
+              style: TextStyle(color: text, fontWeight: FontWeight.bold),
             ),
           ),
           body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: Center(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 460),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: isHigh
-                              ? const Color(0xFFFFF3CD)
-                              : const Color(0xFFFEF3C7),
-                          borderRadius: BorderRadius.circular(14),
-                          border: Border.all(
-                            color: isHigh
-                                ? Colors.black
-                                : const Color(0xFFF59E0B),
+                  child: Card(
+                    color: card,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Icon(
+                            Icons.support_agent_rounded,
+                            size: 46,
+                            color: kTeal,
                           ),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.info_outline_rounded,
-                              color: Color(0xFFB45309),
+                          const SizedBox(height: 10),
+                          Text(
+                            t(
+                              _registering
+                                  ? 'Staff registration'
+                                  : 'Institution staff',
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                t(
-                                  'Demo-only staff portal: No remote backend is configured, so slots and bookings stay on this device. Staff accounts cannot be self-created.',
-                                ),
-                                style: const TextStyle(
-                                  color: Color(0xFF78350F),
-                                  fontWeight: FontWeight.w600,
-                                  height: 1.35,
-                                ),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: text,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            t(
+                              _registering
+                                  ? 'Create a staff profile using your work details. Verify your email with a one-time code.'
+                                  : 'Sign in with your staff email using a one-time code.',
+                            ),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: kMuted),
+                          ),
+                          if (!BackendConfig.isConfigured) ...[
+                            const SizedBox(height: 14),
+                            Text(
+                              t(
+                                'The shared appointment service has not been connected yet.',
+                              ),
+                              style: TextStyle(
+                                color: Colors.red.shade800,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ],
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Card(
-                        color: cardColor,
-                        child: Padding(
-                          padding: const EdgeInsets.all(20),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.support_agent_rounded,
-                                    color: primary,
-                                    size: 28,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      t('Staff demo access'),
-                                      style: TextStyle(
-                                        fontSize: 18 * a11y.textScale,
-                                        fontWeight: FontWeight.bold,
-                                        color: textCol,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          const SizedBox(height: 20),
+                          if (_notice != null) ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE5F4EF),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              const SizedBox(height: 14),
-                              TextField(
-                                controller: _idController,
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  labelText: t('Demo staff ID'),
-                                  prefixIcon: const Icon(Icons.badge_outlined),
+                              child: Text(
+                                _notice!,
+                                style: const TextStyle(color: kInk),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_registering) ...[
+                            TextField(
+                              controller: _nameController,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: t('Full name'),
+                                prefixIcon: const Icon(Icons.person_outline),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _institutionController,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: t('Bank or government office'),
+                                prefixIcon: const Icon(
+                                  Icons.account_balance_outlined,
                                 ),
                               ),
-                              const SizedBox(height: 12),
-                              TextField(
-                                controller: _codeController,
-                                obscureText: _obscureCode,
-                                textInputAction: TextInputAction.done,
-                                onSubmitted: (_) => _attemptLogin(),
-                                decoration: InputDecoration(
-                                  labelText: t('Demo access code'),
-                                  prefixIcon: const Icon(Icons.lock_outline),
-                                  suffixIcon: IconButton(
-                                    icon: Icon(
-                                      _obscureCode
-                                          ? Icons.visibility_outlined
-                                          : Icons.visibility_off_outlined,
-                                    ),
-                                    tooltip: _obscureCode
-                                        ? 'Show code'
-                                        : 'Hide code',
-                                    onPressed: () => setState(
-                                      () => _obscureCode = !_obscureCode,
-                                    ),
-                                  ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _locationController,
+                              textCapitalization: TextCapitalization.words,
+                              textInputAction: TextInputAction.next,
+                              decoration: InputDecoration(
+                                labelText: t('Branch or office location'),
+                                prefixIcon: const Icon(
+                                  Icons.location_on_outlined,
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              Text(
-                                '${t('Demo ID')}: $_demoStaffId  ·  ${t('Code')}: $_demoStaffCode',
-                                style: const TextStyle(
-                                  color: kMuted,
-                                  fontSize: 12.5,
-                                ),
-                              ),
-                              if (_error != null) ...[
-                                const SizedBox(height: 12),
-                                Text(
-                                  _error!,
-                                  style: TextStyle(
-                                    color: Colors.red.shade800,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 18),
-                              SizedBox(
-                                height: 48,
-                                child: FilledButton.icon(
-                                  onPressed: _attemptLogin,
-                                  icon: const Icon(Icons.login_rounded),
-                                  label: Text(t('Enter demo staff mode')),
-                                ),
-                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          TextField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            textInputAction: _registering
+                                ? TextInputAction.next
+                                : TextInputAction.next,
+                            autofillHints: const [
+                              AutofillHints.username,
+                              AutofillHints.email,
                             ],
+                            decoration: InputDecoration(
+                              labelText: t('Work email'),
+                              prefixIcon: const Icon(Icons.email_outlined),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 12),
+                          if (_awaitingOtp) ...[
+                            TextField(
+                              controller: _otpController,
+                              keyboardType: TextInputType.number,
+                              maxLength: 8,
+                              decoration: InputDecoration(
+                                labelText: t('Email verification code'),
+                                prefixIcon: const Icon(
+                                  Icons.verified_user_outlined,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                          ],
+                          if (_error != null) ...[
+                            const SizedBox(height: 12),
+                            Text(
+                              _error!,
+                              style: TextStyle(
+                                color: Colors.red.shade800,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 18),
+                          SizedBox(
+                            height: 48,
+                            child: FilledButton.icon(
+                              icon: _working
+                                  ? const SizedBox(
+                                      width: 18,
+                                      height: 18,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : Icon(
+                                      _registering
+                                          ? Icons.person_add_alt_1_rounded
+                                          : Icons.login_rounded,
+                                    ),
+                              label: Text(
+                                t(
+                                  _registering
+                                      ? _awaitingOtp
+                                          ? 'Verify and create staff profile'
+                                          : 'Send verification code'
+                                      : _awaitingOtp
+                                      ? 'Verify and sign in'
+                                      : 'Send sign-in code',
+                                ),
+                              ),
+                              onPressed: _working || !BackendConfig.isConfigured
+                                  ? null
+                                  : _awaitingOtp
+                                  ? _verifyOtp
+                                  : _registering
+                                  ? _createStaffAccount
+                                  : _attemptLogin,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: _working || _awaitingOtp
+                                ? null
+                                : () => setState(() {
+                                    _registering = !_registering;
+                                    _error = null;
+                                    _notice = null;
+                                  }),
+                            child: Text(
+                              t(
+                                _registering
+                                    ? 'Already registered? Sign in'
+                                    : 'New staff member? Create a profile',
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
               ),

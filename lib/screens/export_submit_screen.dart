@@ -8,6 +8,8 @@ import '../services/letter_generator_service.dart';
 import '../services/pdf_export_service.dart';
 import '../services/voice_service.dart';
 import 'home_screen.dart';
+import 'filled_form_preview.dart';
+import 'filled_pdf_preview_screen.dart';
 
 /// Screen guiding user on PDF generation, printing, and submission next steps,
 /// with the full formal application letter preview and copy tools.
@@ -27,15 +29,22 @@ class ExportSubmitScreen extends StatefulWidget {
 
 class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
   bool _isGeneratingPdf = false;
-  bool _isLetterExpanded = true;
+  bool _isLetterExpanded = false;
 
   Future<void> _sharePdf() async {
     setState(() => _isGeneratingPdf = true);
     try {
-      await PdfExportService.sharePdf(
+      final bytes = await PdfExportService.buildDraftPdf(
         form: widget.form,
         answers: widget.answers,
         language: appLanguageNotifier.value,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              FilledPdfPreviewScreen(bytes: bytes, title: widget.form.title),
+        ),
       );
     } catch (_) {
       if (mounted) {
@@ -164,14 +173,23 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  t(
-                    'Your formal application letter and form answers have been compiled.',
-                  ),
+                  t('Your completed sample form is ready to review or export.'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13 * a11y.textScale,
                     color: isHigh ? Colors.black87 : kMuted,
                   ),
+                ),
+                const SizedBox(height: 16),
+
+                FilledFormPreview(
+                  form: widget.form,
+                  answers: widget.answers,
+                  textColor: textCol,
+                  surfaceColor: cardColor,
+                  accentColor: primary,
+                  textScale: a11y.textScale,
+                  highContrast: isHigh,
                 ),
                 const SizedBox(height: 16),
 
@@ -337,7 +355,7 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                 // Download / Share PDF Button
                 Semantics(
                   button: true,
-                  label: t('Download / Share PDF'),
+                  label: t('Preview / Share filled PDF'),
                   child: SizedBox(
                     height: 52,
                     child: ElevatedButton.icon(
@@ -359,7 +377,7 @@ class _ExportSubmitScreenState extends State<ExportSubmitScreen> {
                             )
                           : const Icon(Icons.share_rounded),
                       label: Text(
-                        t('Download / Share PDF'),
+                        t('Preview / Share filled PDF'),
                         style: TextStyle(
                           fontSize: 15 * a11y.textScale,
                           fontWeight: FontWeight.bold,

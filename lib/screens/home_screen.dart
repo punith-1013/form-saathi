@@ -281,10 +281,12 @@ class _HomeScreenState extends State<HomeScreen> {
     bool isKn,
   ) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final bankFormsCount =
-        formCatalogueList.where((form) => !form.isPublicService).length;
-    final govtFormsCount =
-        formCatalogueList.where((form) => form.isPublicService).length;
+    final bankFormsCount = formCatalogueList
+        .where((form) => !form.isPublicService)
+        .length;
+    final govtFormsCount = formCatalogueList
+        .where((form) => form.isPublicService)
+        .length;
 
     final filteredForms = formCatalogueList.where((form) {
       if (_selectedCategory == 'Banking') return !form.isPublicService;
@@ -413,7 +415,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         _buildHeroBadge(
                           icon: Icons.lock_outline_rounded,
-                          label: isKn ? 'ಸಾಧನದಲ್ಲೇ ಸುರಕ್ಷಿತ' : 'Stays on device',
+                          label: isKn
+                              ? 'ಸಾಧನದಲ್ಲೇ ಸುರಕ್ಷಿತ'
+                              : 'Stays on device',
                           textScale: a11y.textScale,
                         ),
                         _buildHeroBadge(
@@ -423,7 +427,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         _buildHeroBadge(
                           icon: Icons.picture_as_pdf_outlined,
-                          label: isKn ? 'ಮುದ್ರಿಸಬಹುದಾದ ಕರಡು' : 'Printable draft',
+                          label: isKn
+                              ? 'ಮುದ್ರಿಸಬಹುದಾದ ಕರಡು'
+                              : 'Printable draft',
                           textScale: a11y.textScale,
                         ),
                       ],
@@ -560,6 +566,44 @@ class _HomeScreenState extends State<HomeScreen> {
                           () => _selectedCategory = 'Karnataka Public Services',
                         ),
                       ),
+                      const SizedBox(height: 12),
+                      _InteractiveDashboardCard(
+                        cardColor: cardColor,
+                        borderColor: isDark
+                            ? const Color(0xFF334A47)
+                            : const Color(0xFFD6E7E2),
+                        borderWidth: 1,
+                        borderRadius: 16,
+                        reduceMotion: reduceMotion,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AppointmentsScreen(),
+                          ),
+                        ),
+                        child: ListTile(
+                          leading: Icon(
+                            Icons.event_available_rounded,
+                            color: primary,
+                          ),
+                          title: Text(
+                            t('Visit planning & online steps'),
+                            style: TextStyle(
+                              color: textCol,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            t(
+                              'Find a published visit time, request a queue number, or prepare for an official portal.',
+                            ),
+                            style: TextStyle(color: mutedCol),
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 16,
+                          ),
+                        ),
+                      ),
                       const SizedBox(height: 18),
                     ],
                   )
@@ -607,10 +651,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 14),
                       ...filteredForms.map((form) {
-                        final draft = _savedDrafts.cast<SavedDraft?>().firstWhere(
-                          (d) => d?.formTitle == form.title,
-                          orElse: () => null,
-                        );
+                        final draft = _savedDrafts
+                            .cast<SavedDraft?>()
+                            .firstWhere(
+                              (d) => d?.formTitle == form.title,
+                              orElse: () => null,
+                            );
                         final isKarnatakaGovt = form.isPublicService;
 
                         return Padding(
@@ -631,10 +677,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               borderWidth: isHigh ? 2 : 1,
                               borderRadius: 16,
                               reduceMotion: reduceMotion,
-                              onTap: () => _openFormOverview(
-                                form,
-                                existingDraft: draft,
-                              ),
+                              onTap: () =>
+                                  _openFormOverview(form, existingDraft: draft),
                               child: Padding(
                                 padding: const EdgeInsets.all(16),
                                 child: Column(
@@ -724,7 +768,9 @@ class _HomeScreenState extends State<HomeScreen> {
                                               Icons.volume_up_rounded,
                                             ),
                                             color: primary,
-                                            tooltip: t('Read this option aloud'),
+                                            tooltip: t(
+                                              'Read this option aloud',
+                                            ),
                                             onPressed: () {
                                               VoiceService.instance.speak(
                                                 '${t(form.title)}. ${t(form.summary)}',
@@ -820,52 +866,6 @@ class _HomeScreenState extends State<HomeScreen> {
               isKn,
             ),
             const SizedBox(height: 16),
-          ],
-          if (_selectedCategory != null) ...[
-            _InteractiveDashboardCard(
-              cardColor: cardColor,
-              borderColor: isHigh
-                  ? Colors.black
-                  : isDark
-                  ? const Color(0xFF334A47)
-                  : const Color(0xFFD6E7E2),
-              borderWidth: isHigh ? 2 : 1,
-              borderRadius: 16,
-              reduceMotion: reduceMotion,
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const AppointmentsScreen(),
-                ),
-              ),
-              child: ListTile(
-                contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 8,
-                ),
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF28413D) : kMint,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(Icons.event_available_rounded, color: primary),
-                ),
-                title: Text(
-                  t('Visit planning & online steps'),
-                  style: TextStyle(
-                    color: textCol,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                subtitle: Text(
-                  t(
-                    'Choose a sample visit time, save a demo token, or prepare for an official portal.',
-                  ),
-                  style: TextStyle(color: mutedCol),
-                ),
-                trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
-              ),
-            ),
           ],
         ],
       ),

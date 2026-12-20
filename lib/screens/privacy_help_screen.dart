@@ -345,7 +345,7 @@ class _PrivacyHelpScreenState extends State<PrivacyHelpScreen> {
                 ),
                 _buildFaqItem(
                   question: 'Is my visit token accepted by the bank or office?',
-                  answer: 'No. The current token is only a local demo reference. Real slots and queue tokens require an official appointment or counter system connection from that institution.',
+                  answer: 'FormSaathi queue numbers are issued when participating staff accept a request and manage it in the shared appointment service. They are not connected to an institution’s separate appointment or queue system unless that institution separately integrates and authorizes it.',
                   a11y: a11y,
                   cardColor: cardColor,
                   textCol: textCol,

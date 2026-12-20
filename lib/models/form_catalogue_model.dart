@@ -374,7 +374,11 @@ class FormCatalogueItem {
   final String? letterPurpose;
   final bool isPublicService;
 
-  FormCatalogueItem copyWith({List<FormFieldItem>? fields}) =>
+  FormCatalogueItem copyWith({
+    List<FormFieldItem>? fields,
+    String? officialSourceUrl,
+    String? lastCheckedDate,
+  }) =>
       FormCatalogueItem(
         id: id,
         title: title,
@@ -383,8 +387,8 @@ class FormCatalogueItem {
         icon: icon,
         fields: fields ?? this.fields,
         documents: documents,
-        officialSourceUrl: officialSourceUrl,
-        lastCheckedDate: lastCheckedDate,
+        officialSourceUrl: officialSourceUrl ?? this.officialSourceUrl,
+        lastCheckedDate: lastCheckedDate ?? this.lastCheckedDate,
         letterPurpose: letterPurpose,
         isPublicService: isPublicService,
       );

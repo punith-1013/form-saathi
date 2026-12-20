@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../models/form_catalogue_model.dart';
+import 'additional_banking_forms.dart';
 
 // Brand Color Palette
 const Color kInk = Color(0xFF173A3B);
@@ -83,6 +84,9 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Official requirements': 'ಅಧಿಕೃತ ಅವಶ್ಯಕತೆಗಳು',
   'Document requirements can vary. Confirm them with the bank or agency.': 'ದಾಖಲೆಗಳ ಅವಶ್ಯಕತೆಗಳು ಬದಲಾಗಬಹುದು. ಬ್ಯಾಂಕ್ ಅಥವಾ ಸಂಸ್ಥೆಯೊಂದಿಗೆ ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ.',
   'Bank services': 'ಬ್ಯಾಂಕ್ ಸೇವೆಗಳು',
+  'For bank and service combinations with a mapped official layout, FormSaathi fills selected fields on the bank’s form. Other services use a FormSaathi draft; the published PDFs below are reference copies to view.': 'ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಫಾರ್ಮ್‌ಗೆ ಕ್ಷೇತ್ರಗಳನ್ನು ಹೊಂದಿಸಿರುವ ಸೇವೆಗಳಲ್ಲಿ FormSaathi ಆಯ್ದ ವಿವರಗಳನ್ನು ತುಂಬುತ್ತದೆ. ಇತರೆ ಸೇವೆಗಳಿಗೆ FormSaathi ಕರಡು ಸಿದ್ಧಪಡಿಸುತ್ತದೆ; ಕೆಳಗಿನ ಪ್ರಕಟಿತ PDF ಗಳು ವೀಕ್ಷಣೆಗೆ ಮಾತ್ರದ ಉಲ್ಲೇಖ ಪ್ರತಿಗಳು.',
+  'Published bank forms': 'ಬ್ಯಾಂಕ್ ಪ್ರಕಟಿಸಿದ ಫಾರ್ಮ್‌ಗಳು',
+  'View the bank’s original form. Guided filling is available for mapped bank and service combinations.': 'ಬ್ಯಾಂಕ್‌ನ ಮೂಲ ಫಾರ್ಮ್ ನೋಡಿ. ಹೊಂದಾಣಿಕೆ ಮಾಡಿರುವ ಬ್ಯಾಂಕ್ ಮತ್ತು ಸೇವೆಗಳಿಗೆ ಮಾತ್ರ ಮಾರ್ಗದರ್ಶಿತ ಭರ್ತಿ ಲಭ್ಯವಿದೆ.',
   'What would you like to do?': 'ನೀವು ಯಾವ ಸೇವೆ ಪಡೆಯಲು ಬಯಸುತ್ತೀರಿ?',
   'Choose a service to see a sample checklist and prepare a draft.':
       'ಮಾದರಿ ದಾಖಲೆಗಳ ಪಟ್ಟಿಯನ್ನು ನೋಡಿ ಕರಡು ತಯಾರಿಸಲು ಸೇವೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
@@ -239,6 +243,9 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Withdraw cash': 'ನಗದು ಹಿಂಪಡೆಯಿರಿ',
   'Understand a withdrawal slip or cheque.':
       'ಹಣ ಹಿಂಪಡೆಯುವ ಚೀಟಿ ಅಥವಾ ಚೆಕ್ ಅರ್ಥಮಾಡಿಕೊಳ್ಳಿ.',
+  'Transfer money by NEFT / RTGS': 'NEFT / RTGS ಮೂಲಕ ಹಣ ವರ್ಗಾಯಿಸಿ',
+  'Prepare the remitter and beneficiary details requested for a bank transfer.':
+      'ಬ್ಯಾಂಕ್ ವರ್ಗಾವಣೆಗೆ ಕಳುಹಿಸುವವರು ಮತ್ತು ಫಲಾನುಭವಿಯ ವಿವರಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಿ.',
   'Apply for a personal loan': 'ವೈಯಕ್ತಿಕ ಸಾಲಕ್ಕೆ ಅರ್ಜಿ ಸಲ್ಲಿಸಿ',
   'Prepare a sample personal loan application.':
       'ವೈಯಕ್ತಿಕ ಸಾಲದ ಮಾದರಿ ಅರ್ಜಿ ಸಿದ್ಧಪಡಿಸಿ.',
@@ -334,11 +341,12 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Scan complete. Please verify the filled answers.':
       'ಸ್ಕ್ಯಾನ್ ಪೂರ್ಣಗೊಂಡಿದೆ. ತುಂಬಿದ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
   'Review scanned answers': 'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ',
-  'Check and edit the values found in your scan before filling them into the form.':
-      'ಫಾರ್ಮ್‌ಗೆ ತುಂಬುವ ಮೊದಲು ನಿಮ್ಮ ಸ್ಕ್ಯಾನ್‌ನಲ್ಲಿ ಕಂಡುಬಂದ ಮೌಲ್ಯಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
+  'Check and edit the values found in your scan before filling them into the form.': 'ಫಾರ್ಮ್‌ಗೆ ತುಂಬುವ ಮೊದಲು ನಿಮ್ಮ ಸ್ಕ್ಯಾನ್‌ನಲ್ಲಿ ಕಂಡುಬಂದ ಮೌಲ್ಯಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ತಿದ್ದುಪಡಿ ಮಾಡಿ.',
   'Apply selected answers': 'ಆಯ್ದ ಉತ್ತರಗಳನ್ನು ಅನ್ವಯಿಸಿ',
-  'No scanned answers were applied.': 'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಯಾವುದೇ ಉತ್ತರಗಳನ್ನು ಅನ್ವಯಿಸಲಾಗಿಲ್ಲ.',
-  'Applied scanned answers to the form.': 'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಉತ್ತರಗಳನ್ನು ಫಾರ್ಮ್‌ಗೆ ತುಂಬಲಾಗಿದೆ.',
+  'No scanned answers were applied.':
+      'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಯಾವುದೇ ಉತ್ತರಗಳನ್ನು ಅನ್ವಯಿಸಲಾಗಿಲ್ಲ.',
+  'Applied scanned answers to the form.':
+      'ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಉತ್ತರಗಳನ್ನು ಫಾರ್ಮ್‌ಗೆ ತುಂಬಲಾಗಿದೆ.',
   'Text read from the scan:': 'ಸ್ಕ್ಯಾನ್‌ನಿಂದ ಓದಿದ ಪಠ್ಯ:',
   'Add a field label if the scan missed it. Put one label on each line.': 'ಸ್ಕ್ಯಾನ್‌ನಲ್ಲಿ ತಪ್ಪಿದ ಕ್ಷೇತ್ರದ ಹೆಸರನ್ನು ಸೇರಿಸಿ. ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ ಒಂದು ಹೆಸರು ಬರೆಯಿರಿ.',
   'For example: Account number': 'ಉದಾಹರಣೆ: ಖಾತೆ ಸಂಖ್ಯೆ',
@@ -674,6 +682,29 @@ const Map<String, String> kannadaTranslations = <String, String>{
   'Form Overview': 'ಫಾರ್ಮ್ ಪರಿಶೀಲನೆ',
   'Review & Edit': 'ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸಂಪಾದಿಸಿ',
   'Draft Review': 'ಕರಡು ಪರಿಶೀಲನೆ',
+  'FormSaathi sample form': 'FormSaathi ಮಾದರಿ ಫಾರ್ಮ್',
+  'Bank and branch details': 'ಬ್ಯಾಂಕ್ ಮತ್ತು ಶಾಖೆಯ ವಿವರಗಳು',
+  'Applicant details': 'ಅರ್ಜಿದಾರರ ವಿವರಗಳು',
+  'Account details': 'ಖಾತೆಯ ವಿವರಗಳು',
+  'Beneficiary details': 'ಫಲಾನುಭವಿಯ ವಿವರಗಳು',
+  'Request details': 'ವಿನಂತಿಯ ವಿವರಗಳು',
+  'Tap a field to edit its value.':
+      'ವಿವರವನ್ನು ಬದಲಾಯಿಸಲು ಕ್ಷೇತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ.',
+  'Review the completed fields below.':
+      'ಕೆಳಗಿನ ಭರ್ತಿ ಮಾಡಿದ ಕ್ಷೇತ್ರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  'Your completed sample form is ready to review or export.':
+      'ಭರ್ತಿ ಮಾಡಿದ ಮಾದರಿ ಫಾರ್ಮ್ ಪರಿಶೀಲಿಸಲು ಅಥವಾ ರಫ್ತು ಮಾಡಲು ಸಿದ್ಧವಾಗಿದೆ.',
+  'Letter copied.': 'ಪತ್ರವನ್ನು ನಕಲಿಸಲಾಗಿದೆ.',
+  'FormSaathi sample form — filled':
+      'FormSaathi ಮಾದರಿ ಫಾರ್ಮ್ — ಭರ್ತಿ ಮಾಡಲಾಗಿದೆ',
+  'The app automatically selects a FormSaathi sample form for this service and fills it with your answers.': 'ಈ ಸೇವೆಗೆ FormSaathi ಮಾದರಿ ಫಾರ್ಮ್ ಅನ್ನು ಆಪ್ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಆಯ್ಕೆಮಾಡಿ, ನಿಮ್ಮ ಉತ್ತರಗಳಿಂದ ಭರ್ತಿ ಮಾಡುತ್ತದೆ.',
+  'FormSaathi has filled this sample form from your answers. It is for demonstration and guidance only, not official bank use. Check every detail before you use the preview.': 'ನಿಮ್ಮ ಉತ್ತರಗಳಿಂದ FormSaathi ಈ ಮಾದರಿ ಫಾರ್ಮ್ ಅನ್ನು ಭರ್ತಿ ಮಾಡಿದೆ. ಇದು ಪ್ರದರ್ಶನ ಮತ್ತು ಮಾರ್ಗದರ್ಶನಕ್ಕಾಗಿ ಮಾತ್ರ; ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಬಳಕೆಗೆ ಅಲ್ಲ. ಪೂರ್ವವೀಕ್ಷಣೆ ಬಳಸುವ ಮೊದಲು ಪ್ರತಿಯೊಂದು ವಿವರವನ್ನು ಪರಿಶೀಲಿಸಿ.',
+  'Review and edit answers': 'ಉತ್ತರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸಂಪಾದಿಸಿ',
+  'Applicant signature': 'ಅರ್ಜಿದಾರರ ಸಹಿ',
+  'FormSaathi sample form; not an official bank document or submission.':
+      'FormSaathi ಮಾದರಿ ಫಾರ್ಮ್; ಇದು ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ದಾಖಲೆ ಅಥವಾ ಸಲ್ಲಿಕೆ ಅಲ್ಲ.',
+  'Open official source': 'ಅಧಿಕೃತ ಮೂಲ ತೆರೆಯಿರಿ',
+  'Could not open the link.': 'ಲಿಂಕ್ ತೆರೆಯಲಾಗಲಿಲ್ಲ.',
   'Export & Submit Guide': 'ರಫ್ತು ಮತ್ತು ಸಲ್ಲಿಕೆ ಮಾರ್ಗದರ್ಶಿ',
   'Privacy & Help': 'ಗೌಪ್ಯತೆ ಮತ್ತು ಸಹಾಯ',
   'Security Warning': 'ಸುರಕ್ಷತಾ ಎಚ್ಚರಿಕೆ',
@@ -749,8 +780,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     summary:
         'Apply for a new savings bank account with branch and KYC details.',
     icon: Icons.account_balance_rounded,
-    officialSourceUrl:
-        'https://rbi.org.in/Scripts/BS_ViewMasCirculardetails.aspx?id=12053',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     isPublicService: false,
     fields: [
@@ -1076,7 +1106,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Fill a deposit slip to add cash to an account.',
     icon: Icons.payments_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1115,10 +1145,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
         hint: '10-digit number',
         example: '9876543210',
         keyboardType: TextInputType.phone,
-        validationRules: [
-          FormValidationRule(type: FormValidationType.required),
-          FormValidationRule(type: FormValidationType.phone),
-        ],
+        validationRules: [FormValidationRule(type: FormValidationType.phone)],
       ),
     ],
     documents: [
@@ -1138,7 +1165,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Prepare a withdrawal slip or cheque details for cash withdrawal.',
     icon: Icons.local_atm_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1184,12 +1211,117 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
   ),
 
   FormCatalogueItem(
+    id: 'neft_rtgs_transfer',
+    title: 'Transfer money by NEFT / RTGS',
+    category: 'Banking',
+    summary: 'Prepare the remitter and beneficiary details requested for a bank transfer.',
+    icon: Icons.swap_horiz_rounded,
+    officialSourceUrl: '',
+    lastCheckedDate: 'December 2026',
+    fields: [
+      FormFieldItem(
+        label: 'Your account number',
+        help: 'Account at the selected bank branch to debit for the transfer.',
+        hint: 'Your bank account number',
+        keyboardType: TextInputType.number,
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Your full name',
+        help: 'Name of the account holder sending the money.',
+        hint: 'Name as recorded by your bank',
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Beneficiary full name',
+        help: 'Name of the person or organization receiving the money.',
+        hint: 'Beneficiary name',
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Beneficiary account number',
+        help:
+            'Carefully copy the receiving account number from the beneficiary.',
+        hint: 'Beneficiary account number',
+        keyboardType: TextInputType.number,
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Confirm beneficiary account number',
+        help: 'Enter the account number again to help catch typing mistakes.',
+        hint: 'Re-enter beneficiary account number',
+        keyboardType: TextInputType.number,
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+          FormValidationRule(
+            type: FormValidationType.crossField,
+            errorMessageEn: 'The account numbers do not match.',
+            errorMessageKn: 'ಖಾತೆ ಸಂಖ್ಯೆಗಳು ಹೊಂದಿಕೆಯಾಗುತ್ತಿಲ್ಲ.',
+            customCheck: (value, answers) =>
+                value == answers['Beneficiary account number'],
+          ),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Beneficiary bank and branch',
+        help:
+            'Enter the receiving bank and the branch shown by the beneficiary.',
+        hint: 'Bank name and branch',
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Beneficiary IFSC code',
+        help: 'The 11-character IFSC of the beneficiary branch.',
+        hint: 'e.g. SBIN0000800',
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+          FormValidationRule(type: FormValidationType.ifsc),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Transfer amount (INR)',
+        help: 'Amount to transfer. Confirm it with the recipient before submission.',
+        hint: 'Amount in rupees',
+        keyboardType: TextInputType.number,
+        validationRules: [
+          FormValidationRule(type: FormValidationType.required),
+          FormValidationRule(type: FormValidationType.numberOnly),
+        ],
+      ),
+      FormFieldItem(
+        label: 'Transfer purpose or remarks',
+        help: 'Optional note requested by some transfer forms.',
+        hint: 'Optional',
+        validationRules: const [],
+      ),
+    ],
+    documents: [
+      FormDocumentItem(
+        name: 'Beneficiary account and IFSC details',
+        original: 'Use details confirmed directly with the recipient.',
+        copy: 'No photocopy is normally needed for the transfer details.',
+        note: 'Verify the account number and IFSC before authorizing payment.',
+      ),
+    ],
+  ),
+
+  FormCatalogueItem(
     id: 'apply_personal_loan',
     title: 'Apply for a personal loan',
     category: 'Banking',
     summary: 'Apply for an unsecured personal loan for personal, medical, or family needs.',
     icon: Icons.monetization_on_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1258,7 +1390,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Apply for a retail credit card with reward benefits.',
     icon: Icons.credit_card_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1309,7 +1441,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Request a new personalized cheque book for your account.',
     icon: Icons.menu_book_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1342,7 +1474,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Request to update your registered mobile number for SMS alerts and OTPs.',
     icon: Icons.phone_android_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1392,7 +1524,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Submit address change request with valid proof of residency.',
     icon: Icons.home_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1444,7 +1576,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     category: 'Banking',
     summary: 'Invest money in a term deposit with guaranteed interest return.',
     icon: Icons.savings_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1495,7 +1627,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
     summary:
         'Request formal closure of your bank account and transfer of balance.',
     icon: Icons.cancel_rounded,
-    officialSourceUrl: 'https://rbi.org.in',
+    officialSourceUrl: '',
     lastCheckedDate: 'November 2026',
     fields: [
       FormFieldItem(
@@ -1548,6 +1680,7 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
       ),
     ],
   ),
+  ...additionalBankingForms(commonIdentity),
 ];
 
 // Backward-compatible alias

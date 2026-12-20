@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'data/form_catalogue_data.dart';
 import 'screens/welcome_accessibility_screen.dart';
+import 'services/app_route_observer.dart';
+import 'services/backend_config.dart';
 import 'services/accessibility_service.dart';
 import 'services/storage_service.dart';
 
@@ -32,6 +34,7 @@ export 'screens/welcome_accessibility_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await BackendConfig.initialize();
   await AccessibilityService.instance.init();
   final savedLang = await StorageService.loadLanguage();
   appLanguageNotifier.value = savedLang;
@@ -56,6 +59,7 @@ class FormSaathiApp extends StatelessWidget {
         return MaterialApp(
           title: 'FormSaathi',
           debugShowCheckedModeBanner: false,
+          navigatorObservers: [appRouteObserver],
           theme: theme,
           builder: (context, child) {
             // Apply app-wide user configurable text scale factor

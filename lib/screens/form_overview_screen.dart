@@ -5,6 +5,7 @@ import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
 import '../services/voice_service.dart';
 import 'conversation_flow_screen.dart';
+import 'published_bank_form_list.dart';
 
 /// Form overview screen presenting official metadata, disclaimers, document requirements, and start action.
 class FormOverviewScreen extends StatelessWidget {
@@ -127,7 +128,7 @@ class FormOverviewScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Official Source & Last Checked Card
+                // Banking services use an in-app sample form selected by service.
                 Card(
                   color: cardColor,
                   child: Padding(
@@ -138,13 +139,19 @@ class FormOverviewScreen extends StatelessWidget {
                         Row(
                           children: [
                             Icon(
-                              Icons.verified_user_rounded,
+                              form.category == 'Banking'
+                                  ? Icons.assignment_rounded
+                                  : Icons.verified_user_rounded,
                               color: primary,
                               size: 20,
                             ),
                             const SizedBox(width: 8),
                             Text(
-                              t('Official Source:'),
+                              t(
+                                form.category == 'Banking'
+                                    ? 'Bank form preparation'
+                                    : 'Official Source:',
+                              ),
                               style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 13 * a11y.textScale,
@@ -154,27 +161,43 @@ class FormOverviewScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 4),
-                        SelectableText(
-                          form.officialSourceUrl,
-                          style: TextStyle(
-                            fontSize: 12 * a11y.textScale,
-                            color: primary,
-                            decoration: TextDecoration.underline,
+                        if (form.category == 'Banking')
+                          Text(
+                            t(
+                              'For bank and service combinations with a mapped official layout, FormSaathi fills selected fields on the bank’s form. Other services use a FormSaathi draft; the published PDFs below are reference copies to view.',
+                            ),
+                            style: TextStyle(
+                              fontSize: 12 * a11y.textScale,
+                              color: isHigh ? Colors.black87 : kMuted,
+                            ),
+                          )
+                        else if (form.officialSourceUrl.isNotEmpty)
+                          SelectableText(
+                            form.officialSourceUrl,
+                            style: TextStyle(
+                              fontSize: 12 * a11y.textScale,
+                              color: primary,
+                              decoration: TextDecoration.underline,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          '${t('Last checked:')} ${form.lastCheckedDate}',
-                          style: TextStyle(
-                            fontSize: 12 * a11y.textScale,
-                            color: isHigh ? Colors.black87 : kMuted,
+                        if (form.category != 'Banking') ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            '${t('Last checked:')} ${form.lastCheckedDate}',
+                            style: TextStyle(
+                              fontSize: 12 * a11y.textScale,
+                              color: isHigh ? Colors.black87 : kMuted,
+                            ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 16),
+
+                if (form.category == 'Banking')
+                  PublishedBankFormList(serviceId: form.id),
 
                 // Summary & Category
                 Card(

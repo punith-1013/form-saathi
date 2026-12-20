@@ -5,6 +5,7 @@ import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
 import '../services/accessibility_service.dart';
 import '../services/appointment_service.dart';
+import '../services/app_route_observer.dart';
 import '../services/external_link_service.dart';
 import 'staff_login_screen.dart';
 
@@ -17,7 +18,8 @@ class AppointmentsScreen extends StatefulWidget {
   State<AppointmentsScreen> createState() => _AppointmentsScreenState();
 }
 
-class _AppointmentsScreenState extends State<AppointmentsScreen> {
+class _AppointmentsScreenState extends State<AppointmentsScreen>
+    with RouteAware {
   static const _bankServices = <String>[
     'All services',
     'Account opening',
@@ -48,6 +50,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
   final Set<String> _checkedDocuments = {};
   bool _portalDone = false;
   bool _saving = false;
+  String? _loadError;
+  ModalRoute<dynamic>? _observedRoute;
 
   FormCatalogueItem get _verificationForm => formCatalogueList.firstWhere(
     (form) => form.id == _verificationServiceId,
@@ -66,18 +70,44 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
 
   @override
   void dispose() {
+    appRouteObserver.unsubscribe(this);
     _searchController.dispose();
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route != null && route != _observedRoute) {
+      appRouteObserver.unsubscribe(this);
+      _observedRoute = route;
+      appRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    _reloadAll();
+  }
+
   Future<void> _reloadAll() async {
-    final bookings = await AppointmentService.loadAppointments();
-    final slots = await AppointmentService.loadAvailability();
-    if (!mounted) return;
-    setState(() {
-      _appointments = bookings;
-      _availability = slots;
-    });
+    try {
+      final bookings = await AppointmentService.loadAppointments();
+      final slots = await AppointmentService.loadAvailability();
+      if (!mounted) return;
+      setState(() {
+        _appointments = bookings;
+        _availability = slots;
+        _loadError = null;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _loadError = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    }
   }
 
   Future<void> _loadPortalProgress() async {
@@ -175,6 +205,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                   Text('$dateLabel · ${slot['slot']} · ${slot['counter']}'),
                   Text('$seatsLeft ${t('places left')}'),
                   const SizedBox(height: 12),
+                  Text(
+                    t(
+                      'Your name and visit note will be shared with authorized staff at this office to handle your request.',
+                    ),
+                    style: const TextStyle(color: kMuted, fontSize: 12.5),
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: nameController,
                     decoration: InputDecoration(
@@ -265,13 +302,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               const SizedBox(height: 6),
               Text(
                 t(
-                  'Status: Pending staff approval. Your demo token will appear once staff accepts your request.',
+                  'Status: Pending staff approval. Your queue number will appear once staff accepts your request.',
                 ),
               ),
               const SizedBox(height: 8),
               Text(
                 t(
-                  'Demo mode only: Stored locally on this device and not sent to an institution.',
+                  'This request was sent to the participating institution through FormSaathi. It does not replace the institution’s official application or guarantee service.',
                 ),
                 style: const TextStyle(color: kMuted, fontSize: 12),
               ),
@@ -287,9 +324,8 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       );
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('$error')),
-      );
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$error')));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -320,7 +356,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
           final candidateDateLabel = candidateDate == null
               ? ''
               : MaterialLocalizations.of(context)
-                  .formatMediumDate(candidateDate);
+                    .formatMediumDate(candidateDate);
 
           return AlertDialog(
             title: Text(t('Slot recommendation assistant')),
@@ -487,19 +523,29 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
 
     if (chosen == null) return;
-    await AppointmentService.rescheduleBooking(
-      appointment['requestId'] ?? appointment['token'] ?? '',
-      chosen,
-    );
-    await _reloadAll();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          t('Appointment rescheduled and sent for staff approval.'),
+    try {
+      await AppointmentService.rescheduleBooking(
+        appointment['requestId'] ?? appointment['token'] ?? '',
+        chosen,
+      );
+      await _reloadAll();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            t('Appointment rescheduled and sent for staff approval.'),
+          ),
         ),
-      ),
-    );
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _openPortal(String url) async {
@@ -565,15 +611,18 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             ),
             backgroundColor: cardColor,
             actions: [
+              IconButton(
+                tooltip: t('Refresh slots'),
+                onPressed: _reloadAll,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
               TextButton.icon(
                 onPressed: () {
-                  Navigator.of(context)
-                      .push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const StaffLoginScreen(),
-                        ),
-                      )
-                      .then((_) => _reloadAll());
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const StaffLoginScreen(),
+                    ),
+                  );
                 },
                 icon: Icon(Icons.support_agent_rounded, color: primary),
                 label: Text(
@@ -615,7 +664,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                         setState(() => _section = value.first),
                   ),
                   const SizedBox(height: 16),
-                  if (_section == 0)
+                  if (_section == 0 && _loadError != null)
+                    _notice(
+                      Icons.cloud_off_outlined,
+                      'Shared appointment service unavailable',
+                      '$_loadError. Refresh after the service is configured and connected.',
+                    )
+                  else if (_section == 0)
                     _buildBookingSection(cardColor, textCol, primary)
                   else
                     _buildOnlineSection(cardColor, textCol),
@@ -628,11 +683,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
     );
   }
 
-  Widget _buildBookingSection(
-    Color cardColor,
-    Color textCol,
-    Color primary,
-  ) {
+  Widget _buildBookingSection(Color cardColor, Color textCol, Color primary) {
     final institutions = _availableInstitutionsForCurrentType();
     if (!institutions.contains(_selectedInstitution)) {
       _selectedInstitution = 'All institutions';
@@ -676,15 +727,13 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
       children: [
         _notice(
           Icons.people_alt_outlined,
-          'Demo booking board · Local device only',
-          'Shows only slots published by staff in Staff Demo Mode on this device. Live multi-device booking requires a configured backend.',
+          'Published appointment slots',
+          'Slots are shared with customers after authorized staff publish them. A request is confirmed only after staff approval.',
         ),
         const SizedBox(height: 12),
         DropdownButtonFormField<String>(
           initialValue: _serviceType,
-          decoration: InputDecoration(
-            labelText: t('Service provider'),
-          ),
+          decoration: InputDecoration(labelText: t('Service provider')),
           items: ['Bank', 'Government service center']
               .map(
                 (value) =>
@@ -703,15 +752,11 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           initialValue: _selectedInstitution,
-          decoration: InputDecoration(
-            labelText: t('Branch or office'),
-          ),
+          decoration: InputDecoration(labelText: t('Branch or office')),
           items: institutions
               .map(
-                (value) => DropdownMenuItem(
-                  value: value,
-                  child: Text(t(value)),
-                ),
+                (value) =>
+                    DropdownMenuItem(value: value, child: Text(t(value))),
               )
               .toList(),
           onChanged: (value) => setState(
@@ -721,9 +766,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           initialValue: _service,
-          decoration: InputDecoration(
-            labelText: t('What do you need to do?'),
-          ),
+          decoration: InputDecoration(labelText: t('What do you need to do?')),
           items: services
               .map(
                 (value) =>
@@ -790,7 +833,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
             style: const TextStyle(color: kMuted),
           )
         else
-          ...visitSlots.map((slot) => _customerSlotCard(slot, cardColor, textCol)),
+          ...visitSlots.map(
+            (slot) => _customerSlotCard(slot, cardColor, textCol),
+          ),
         const SizedBox(height: 20),
         Text(
           t('My appointments & tokens'),
@@ -854,7 +899,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     ? null
                     : () => _requestSlotWithDialog(slot),
                 icon: const Icon(Icons.confirmation_num_outlined),
-                label: Text(t('Request demo slot')),
+                label: Text(t('Request this slot')),
               ),
             ),
           ],
@@ -922,7 +967,7 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text(
                   t(
-                    'Waiting for staff approval. Your demo token will appear once accepted.',
+                    'Waiting for staff approval. Your queue number will appear once accepted.',
                   ),
                   style: const TextStyle(color: kMuted, fontSize: 12),
                 ),
@@ -952,7 +997,9 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 4),
                 child: Text(
-                  t('Demo token only — not an official queue token.'),
+                  t(
+                    'FormSaathi queue number. Confirm acceptance and visit details with the institution.',
+                  ),
                   style: const TextStyle(color: kMuted, fontSize: 12),
                 ),
               ),
@@ -964,7 +1011,10 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: () => _rescheduleAppointment(appointment),
-                        icon: const Icon(Icons.edit_calendar_outlined, size: 18),
+                        icon: const Icon(
+                          Icons.edit_calendar_outlined,
+                          size: 18,
+                        ),
                         label: Text(
                           status == AppointmentService.statusDeclined
                               ? t('Choose another slot')
@@ -981,12 +1031,27 @@ class _AppointmentsScreenState extends State<AppointmentsScreen> {
                           side: const BorderSide(color: Colors.red),
                         ),
                         onPressed: () async {
-                          await AppointmentService.cancel(
-                            appointment['requestId'] ??
-                                appointment['token'] ??
-                                '',
-                          );
-                          await _reloadAll();
+                          try {
+                            await AppointmentService.cancel(
+                              appointment['requestId'] ??
+                                  appointment['token'] ??
+                                  '',
+                            );
+                            await _reloadAll();
+                          } catch (error) {
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    error.toString().replaceFirst(
+                                      'Exception: ',
+                                      '',
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                          }
                         },
                         icon: const Icon(Icons.cancel_outlined, size: 18),
                         label: Text(t('Cancel')),

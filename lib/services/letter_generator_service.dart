@@ -112,6 +112,7 @@ class LetterGeneratorService {
       'bank_savings_account': 'Request to open a savings account',
       'deposit_cash': 'Cash deposit details',
       'withdraw_cash': 'Request to withdraw cash',
+      'neft_rtgs_transfer': 'NEFT / RTGS fund transfer request',
       'apply_personal_loan': 'Application for a personal loan',
       'apply_credit_card': 'Application for a credit card',
       'request_cheque_book': 'Request for a cheque book',
@@ -126,6 +127,7 @@ class LetterGeneratorService {
       'bank_savings_account': 'ಉಳಿತಾಯ ಖಾತೆ ತೆರೆಯಲು ವಿನಂತಿ',
       'deposit_cash': 'ನಗದು ಠೇವಣಿ ವಿವರಗಳು',
       'withdraw_cash': 'ನಗದು ಹಿಂಪಡೆಯಲು ವಿನಂತಿ',
+      'neft_rtgs_transfer': 'NEFT / RTGS ಹಣ ವರ್ಗಾವಣೆ ವಿನಂತಿ',
       'apply_personal_loan': 'ವೈಯಕ್ತಿಕ ಸಾಲಕ್ಕಾಗಿ ಅರ್ಜಿ',
       'apply_credit_card': 'ಕ್ರೆಡಿಟ್ ಕಾರ್ಡ್‌ಗಾಗಿ ಅರ್ಜಿ',
       'request_cheque_book': 'ಚೆಕ್ ಪುಸ್ತಕಕ್ಕಾಗಿ ವಿನಂತಿ',
@@ -161,6 +163,8 @@ class LetterGeneratorService {
           return 'ಸೂಚಿಸಿರುವ ಮೊತ್ತವನ್ನು ಆಯ್ಕೆಮಾಡಿದ ಖಾತೆಗೆ ಠೇವಣಿ ಮಾಡಲು ಉದ್ದೇಶಿಸಿದ್ದೇನೆ. ಖಾತೆ ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿ, ಠೇವಣಿ ವಿಧಾನ ಮತ್ತು ರಸೀದಿ ನೀಡಬೇಕಾಗಿ ಕೋರುತ್ತೇನೆ. ಈ ಕರಡು ಅಧಿಕೃತ ಠೇವಣಿ ಚೀಟಿಗೆ ಬದಲಿಯಲ್ಲ.';
         case 'withdraw_cash':
           return '${value('Withdrawal amount', 'ಸೂಚಿಸಿರುವ ಮೊತ್ತ')} ಮೊತ್ತವನ್ನು ${value('Withdrawal method', 'ಶಾಖೆ ಅನುಮತಿಸುವ ವಿಧಾನ')} ಮೂಲಕ ಹಿಂಪಡೆಯಲು ಕೋರುತ್ತೇನೆ. ಬ್ಯಾಂಕ್ ಪ್ರಕ್ರಿಯೆಯಂತೆ ಪರಿಶೀಲಿಸಿ; ಅಧಿಕೃತ ಚೀಟಿ ಅಥವಾ ಚೆಕ್ ಅನ್ನು ಶಾಖೆಯಲ್ಲಿ ಪೂರ್ಣಗೊಳಿಸುತ್ತೇನೆ.';
+        case 'neft_rtgs_transfer':
+          return '${value('Transfer amount (INR)', 'ಸೂಚಿಸಿರುವ ಮೊತ್ತ')} ಮೊತ್ತವನ್ನು ${value('Beneficiary full name', 'ಫಲಾನುಭವಿಯ ಹೆಸರು')} ಅವರಿಗೆ ವರ್ಗಾಯಿಸಲು ಕೋರುತ್ತೇನೆ. ಫಲಾನುಭವಿಯ ಖಾತೆ ಮತ್ತು IFSC ವಿವರಗಳನ್ನು ಪರಿಶೀಲಿಸಿದ ನಂತರವೇ ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಸೂಚನೆಗೆ ಸಹಿ ಮಾಡುತ್ತೇನೆ.';
         case 'apply_personal_loan':
           return '${value('Loan purpose', 'ನಮೂದಿಸಿದ ಉದ್ದೇಶ')}ಕ್ಕಾಗಿ ${value('Loan amount requested', 'ಸೂಚಿಸಿರುವ ಮೊತ್ತ')} ವೈಯಕ್ತಿಕ ಸಾಲದ ಅರ್ಜಿಯನ್ನು ಪರಿಗಣಿಸಿ. ಅರ್ಹತೆ ಮತ್ತು ಷರತ್ತುಗಳನ್ನು ಬ್ಯಾಂಕ್ ನಿರ್ಧರಿಸುತ್ತದೆ ಎಂಬುದು ನನಗೆ ತಿಳಿದಿದೆ.';
         case 'apply_credit_card':
@@ -189,6 +193,8 @@ class LetterGeneratorService {
         return 'I intend to deposit the amount shown below into the selected account. Please verify the account details and provide the accepted deposit process and a receipt. This draft does not replace the bank’s official deposit slip.';
       case 'withdraw_cash':
         return 'I request to withdraw ${value('Withdrawal amount', 'the amount stated below')} using ${value('Withdrawal method', 'a method accepted by the branch')}. Please review it under the bank’s procedure; I will complete the official slip or cheque at the branch.';
+      case 'neft_rtgs_transfer':
+        return 'I request a transfer of ${value('Transfer amount (INR)', 'the amount shown below')} to ${value('Beneficiary full name', 'the beneficiary shown below')}. I will verify the beneficiary account and IFSC details before signing the bank’s official transfer instruction.';
       case 'apply_personal_loan':
         return 'Please consider my request for a personal loan of ${value('Loan amount requested', 'the amount stated below')} for ${value('Loan purpose', 'the purpose stated below')}. I understand eligibility and terms depend on the bank’s assessment.';
       case 'apply_credit_card':

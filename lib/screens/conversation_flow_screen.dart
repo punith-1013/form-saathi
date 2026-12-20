@@ -7,8 +7,10 @@ import 'package:image_picker/image_picker.dart';
 
 import '../data/form_catalogue_data.dart';
 import '../models/form_catalogue_model.dart';
+import '../models/bank_form_template.dart';
 import '../services/accessibility_service.dart';
 import '../services/bank_lookup_service.dart';
+import '../services/bank_template_questions.dart';
 import '../services/ocr_service.dart';
 import '../services/storage_service.dart';
 import '../services/voice_service.dart';
@@ -38,11 +40,10 @@ class ConversationFlowScreen extends StatefulWidget {
 
 class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
   static const String _bankFormLabelsKey = '__formsaathi_bank_form_labels';
-  static const String _bankAndBranchLabel = 'Bank and branch';
-  static const String _bankFormChoiceLabel =
+  static const String _legacyBankFormChoiceLabel =
       'Does the bank require a form for this request?';
-  static const String _scanBankFormOption = 'Yes — scan the bank form';
-  static const String _skipBankFormOption = 'No — skip the bank form';
+  static const String _legacyScanBankFormOption = 'Yes — scan the bank form';
+  static const String _bankAndBranchLabel = 'Bank and branch';
 
   late int _currentIndex;
   late List<FormFieldItem> _flowFields;
@@ -54,7 +55,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
   bool _isListening = false;
   bool _isScanning = false;
-  bool _isScanningBankForm = false;
   String? _currentError;
   bool _showExplanation = false;
   List<BankBranchOption> _karnatakaBranches = [];
@@ -64,7 +64,11 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     super.initState();
     _answers.addAll(widget.initialAnswers);
     _flowFields = _buildFlowFields(_savedBankFormLabels());
-    _currentIndex = widget.initialIndex.clamp(0, _flowFields.length - 1);
+    final removedLegacyQuestion =
+        !widget.form.isPublicService &&
+        widget.initialAnswers.containsKey(_legacyBankFormChoiceLabel);
+    final restoredIndex = widget.initialIndex - (removedLegacyQuestion ? 1 : 0);
+    _currentIndex = restoredIndex.clamp(0, _flowFields.length - 1);
     _loadCurrentField();
     _loadBranches();
   }
@@ -82,7 +86,7 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     return const [];
   }
 
-  List<FormFieldItem> _buildFlowFields(List<String> scannedLabels) {
+  List<FormFieldItem> _buildFlowFields(List<String> legacyScannedLabels) {
     final fields = List<FormFieldItem>.of(widget.form.fields);
     if (widget.form.isPublicService) return fields;
 
@@ -104,32 +108,35 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
       branchIndex = 0;
     }
 
-    var choiceIndex = fields.indexWhere(
-      (field) => field.label == _bankFormChoiceLabel,
-    );
-    if (choiceIndex < 0) {
-      fields.insert(
-        branchIndex + 1,
+    final fieldsWithoutLegacyChoice = fields
+        .where((field) => field.label != _legacyBankFormChoiceLabel)
+        .toList();
+    if (widget.form.id == 'open_fixed_deposit' &&
+        RegExp(
+          r'^Bank:\s*IDFC FIRST Bank\s*$',
+          multiLine: true,
+          caseSensitive: false,
+        ).hasMatch(_answers[_bankAndBranchLabel] ?? '')) {
+      final index = fieldsWithoutLegacyChoice.indexWhere(
+        (field) => field.label == _bankAndBranchLabel,
+      );
+      fieldsWithoutLegacyChoice.insert(
+        index + 1,
         const FormFieldItem(
-          label: _bankFormChoiceLabel,
-          help: 'Some bank requests use an official paper form or slip and others do not. Confirm with the selected branch. If you have the form, scan it so FormSaathi can suggest extra questions.',
-          hint: 'Choose whether you need to scan a bank form',
-          options: [_scanBankFormOption, _skipBankFormOption],
-          validationRules: [
-            FormValidationRule(type: FormValidationType.required),
-          ],
+          label: 'IDFC deposit customer type',
+          help: 'The bank uses different forms for existing and new customers. New customers can view the original in Published bank forms.',
+          hint: 'Customer type',
+          options: ['Existing customer', 'New to bank'],
         ),
       );
-      choiceIndex = branchIndex + 1;
     }
-
-    final dynamicFields = scannedLabels
+    final dynamicFields = legacyScannedLabels
         .map((label) => label.trim())
         .where((label) => label.isNotEmpty)
         .where(
-          (label) => !fields.any(
-            (field) => field.label.toLowerCase() == label.toLowerCase(),
-          ),
+          (label) =>
+              label.toLowerCase() != _bankAndBranchLabel.toLowerCase() &&
+              label.toLowerCase() != _legacyBankFormChoiceLabel.toLowerCase(),
         )
         .toSet()
         .map(
@@ -141,10 +148,138 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
           ),
         )
         .toList();
-    if (dynamicFields.isNotEmpty) {
-      fields.insertAll(choiceIndex + 1, dynamicFields);
+
+    // Keep old drafts that were built from a scanned bank form resumable,
+    // without showing the removed form-choice step to new users.
+    if (widget.initialAnswers[_legacyBankFormChoiceLabel] ==
+            _legacyScanBankFormOption &&
+        dynamicFields.isNotEmpty) {
+      final branch = fieldsWithoutLegacyChoice.firstWhere(
+        (field) =>
+            field.label.toLowerCase() == _bankAndBranchLabel.toLowerCase(),
+      );
+      return [branch, ...dynamicFields];
     }
-    return fields;
+
+    final template = BankFormTemplates.resolve(widget.form, _answers);
+    if (template != null) {
+      if (template.formId == 'nach_mandate') {
+        final frequency = fieldsWithoutLegacyChoice.indexWhere(
+          (f) => f.label == 'Debit frequency',
+        );
+        if (frequency >= 0) {
+          fieldsWithoutLegacyChoice[frequency] = const FormFieldItem(
+            label: 'Debit frequency',
+            help: 'Choose the frequency requested by the payee.',
+            hint: 'Debit frequency',
+            options: [
+              'Daily',
+              'Weekly',
+              'Bi-monthly',
+              'Monthly',
+              'Quarterly',
+              'Half-yearly',
+              'Annually',
+              'As and when presented',
+            ],
+          );
+        }
+      }
+      if (template.bank == 'IDFC FIRST Bank') {
+        if (template.formId == 'open_fixed_deposit') {
+          fieldsWithoutLegacyChoice.removeWhere(
+            (field) => field.label == 'Tenure (months or years)',
+          );
+        }
+        if (template.formId == 'close_fixed_deposit') {
+          fieldsWithoutLegacyChoice.removeWhere(
+            (field) => field.label == 'Reason for closure',
+          );
+        }
+        for (var i = 0; i < fieldsWithoutLegacyChoice.length; i++) {
+          final label = fieldsWithoutLegacyChoice[i].label;
+          if (template.formId == 'close_bank_account' &&
+              label == 'Balance settlement mode') {
+            fieldsWithoutLegacyChoice[i] = const FormFieldItem(
+              label: 'Balance settlement mode',
+              help: 'Choose how to receive the remaining balance.',
+              hint: 'Settlement mode',
+              options: [
+                'Transfer to another bank',
+                'Transfer to IDFC FIRST Bank',
+                'Demand draft',
+                'Cash',
+              ],
+            );
+          }
+          if (template.formId == 'standing_instruction' &&
+              label == 'Frequency') {
+            fieldsWithoutLegacyChoice[i] = const FormFieldItem(
+              label: 'Frequency',
+              help: 'Choose how often the transfer should occur.',
+              hint: 'Frequency',
+              options: [
+                'Weekly',
+                'Fortnightly',
+                'Monthly',
+                'Quarterly',
+                'Half Yearly',
+                'Yearly',
+              ],
+            );
+          }
+        }
+      }
+      if (template.bank == 'Axis Bank' &&
+          template.formId == 'close_bank_account') {
+        for (var i = 0; i < fieldsWithoutLegacyChoice.length; i++) {
+          final label = fieldsWithoutLegacyChoice[i].label;
+          if (label == 'Reason for closure') {
+            fieldsWithoutLegacyChoice[i] = const FormFieldItem(
+              label: 'Reason for closure',
+              help: 'Choose the reason shown on the Axis closure form.',
+              hint: 'Reason for closure',
+              options: BankFormTemplates.axisClosureReasons,
+            );
+          } else if (label == 'Balance settlement mode') {
+            fieldsWithoutLegacyChoice[i] = const FormFieldItem(
+              label: 'Balance settlement mode',
+              help: 'Choose how to receive the remaining balance.',
+              hint: 'Settlement mode',
+              options: [
+                'Transfer to another bank',
+                'Transfer to Axis Bank',
+                'Demand draft',
+              ],
+            );
+          }
+        }
+      }
+      if (template.formId == 'bank_savings_account') {
+        fieldsWithoutLegacyChoice.removeWhere(
+          (field) =>
+              field.label == 'Account type requested' ||
+              field.label == 'Aadhaar number' ||
+              (field.label == 'Nominee full name' &&
+                  !template.slots.any((slot) => slot.key == 'nominee')),
+        );
+      }
+      if (template.formId == 'neft_rtgs_transfer') {
+        fieldsWithoutLegacyChoice.removeWhere(
+          (field) => field.label == 'Beneficiary bank and branch',
+        );
+      }
+      final existing = fieldsWithoutLegacyChoice
+          .map((field) => field.label)
+          .toSet();
+      fieldsWithoutLegacyChoice.addAll(
+        bankTemplateQuestions(
+          template,
+          _answers,
+        ).where((field) => !existing.contains(field.label)),
+      );
+    }
+    return fieldsWithoutLegacyChoice;
   }
 
   Future<void> _loadBranches() async {
@@ -293,7 +428,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
             duration: const Duration(seconds: 8),
           ),
         );
-        if (_isScanningBankForm) await _reviewBankFormLabels(const []);
       }
     } finally {
       if (mounted) setState(() => _isScanning = false);
@@ -334,7 +468,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
             duration: const Duration(seconds: 8),
           ),
         );
-        if (_isScanningBankForm) await _reviewBankFormLabels(const []);
       }
     } finally {
       if (mounted) setState(() => _isScanning = false);
@@ -343,10 +476,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
 
   Future<void> _processOcrOutput(String recognizedText) async {
     if (recognizedText.trim().isEmpty) {
-      if (_isScanningBankForm) {
-        await _reviewBankFormLabels(const []);
-        return;
-      }
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(t('No readable text found on the document.'))),
       );
@@ -354,22 +483,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     }
 
     final extracted = OcrService.extractStructuredFields(recognizedText);
-
-    if (_isScanningBankForm) {
-      final labels = OcrService.extractBankFormFieldLabels(recognizedText);
-      if (labels.isEmpty) {
-        await _reviewBankFormLabels(const [], recognizedText: recognizedText);
-      } else {
-        await _reviewBankFormLabels(labels);
-      }
-      if (!mounted) return;
-      final bankMatched = OcrService.matchExtractedFields(_flowFields, extracted);
-      if (bankMatched.isNotEmpty) {
-        await _reviewScannedAnswers(bankMatched);
-      }
-      return;
-    }
-
     final matched = OcrService.matchExtractedFields(_flowFields, extracted);
 
     if (matched.isEmpty) {
@@ -517,172 +630,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     }
   }
 
-  Future<void> _showBankFormScanOptions() async {
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                t('Scan the bank form'),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                t(
-                  'Use a blank form or slip. Do not scan a card, passbook, PIN, password, CVV, or OTP. Check every suggested field before using it.',
-                ),
-              ),
-              const SizedBox(height: 14),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.pop(sheetContext, 'camera'),
-                icon: const Icon(Icons.camera_alt_outlined),
-                label: Text(t('Scan document with camera')),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.pop(sheetContext, 'photo'),
-                icon: const Icon(Icons.photo_library_outlined),
-                label: Text(t('Choose a photo')),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => Navigator.pop(sheetContext, 'file'),
-                icon: const Icon(Icons.picture_as_pdf_outlined),
-                label: Text(t('Choose a PDF or image')),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(sheetContext, 'skip'),
-                child: Text(t('Continue without scanning')),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (!mounted || choice == null || choice == 'skip') return;
-    _isScanningBankForm = true;
-    if (choice == 'camera') {
-      await _pickImageAndScan(ImageSource.camera);
-    } else if (choice == 'photo') {
-      await _pickImageAndScan(ImageSource.gallery);
-    } else {
-      await _pickFileAndScan();
-    }
-    _isScanningBankForm = false;
-  }
-
-  Future<void> _reviewBankFormLabels(
-    List<String> labels, {
-    String recognizedText = '',
-  }) async {
-    final selected = Set<String>.of(labels);
-    final manualLabelsController = TextEditingController();
-    final confirmed = await showDialog<List<String>>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Text(t('Check the detected form fields')),
-          content: SizedBox(
-            width: 420,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t(
-                      'OCR can misread printed text. Uncheck anything that is not a blank field on your form.',
-                    ),
-                  ),
-                  if (recognizedText.trim().isNotEmpty && labels.isEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      t('Text read from the scan:'),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 4),
-                    SelectableText(
-                      recognizedText.trim().length > 900
-                          ? recognizedText.trim().substring(0, 900)
-                          : recognizedText.trim(),
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  ...labels.map(
-                    (label) => CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      value: selected.contains(label),
-                      title: Text(label),
-                      controlAffinity: ListTileControlAffinity.leading,
-                      onChanged: (checked) => setDialogState(() {
-                        if (checked == true) {
-                          selected.add(label);
-                        } else {
-                          selected.remove(label);
-                        }
-                      }),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    t(
-                      'Add a field label if the scan missed it. Put one label on each line.',
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  TextField(
-                    controller: manualLabelsController,
-                    minLines: 1,
-                    maxLines: 4,
-                    decoration: InputDecoration(
-                      border: const OutlineInputBorder(),
-                      hintText: t('For example: Account number'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: Text(t('Cancel')),
-            ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(dialogContext, selected.toList()),
-              child: Text(t('Use selected fields')),
-            ),
-          ],
-        ),
-      ),
-    );
-    final manualLabels = manualLabelsController.text;
-    manualLabelsController.dispose();
-    if (!mounted || confirmed == null) return;
-    final cleaned = <String>{
-      ...confirmed.map((value) => value.trim()),
-      ...manualLabels.split(RegExp(r'[\r\n]+')).map((value) => value.trim()),
-    }.where((value) => value.isNotEmpty).toList();
-    _answers[_bankFormLabelsKey] = jsonEncode(cleaned);
-    setState(() => _flowFields = _buildFlowFields(cleaned));
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          cleaned.isEmpty
-              ? t('No fields selected. You can continue without scanning.')
-              : t('Form fields added. Review each answer carefully.'),
-        ),
-      ),
-    );
-  }
-
   Widget _selectedBankBranchCard(bool isHigh) {
     final lines = _inputController.text.split('\n');
     String detail(String label) {
@@ -809,8 +756,21 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     }
 
     // Record answer
-    _answers[_currentField.label] = _inputController.text.trim();
-    setState(() => _currentError = null);
+    final answeredLabel = _currentField.label;
+    _answers[answeredLabel] = _inputController.text.trim();
+    setState(() {
+      _currentError = null;
+      if ((answeredLabel == _bankAndBranchLabel ||
+              answeredLabel == 'Balance settlement mode' ||
+              answeredLabel == 'Deposit amount (INR)' ||
+              answeredLabel == 'Proceeds destination' ||
+              answeredLabel == 'IDFC deposit customer type' ||
+              answeredLabel == 'Nomination action' ||
+              answeredLabel == 'Nominee age') &&
+          !widget.form.isPublicService) {
+        _flowFields = _buildFlowFields(_savedBankFormLabels());
+      }
+    });
 
     if (isNext) {
       if (_currentIndex < _flowFields.length - 1) {
@@ -1164,12 +1124,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                                   setState(() {
                                     _inputController.text = option;
                                     _answers[_currentField.label] = option;
-                                    if (_currentField.label ==
-                                            _bankFormChoiceLabel &&
-                                        option == _skipBankFormOption) {
-                                      _answers[_bankFormLabelsKey] = '[]';
-                                      _flowFields = _buildFlowFields(const []);
-                                    }
                                     _currentError = null;
                                   });
                                 },
@@ -1185,31 +1139,6 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
                               ),
                             );
                           }),
-                          if (_currentField.label == _bankFormChoiceLabel &&
-                              _inputController.text == _scanBankFormOption) ...[
-                            const SizedBox(height: 4),
-                            OutlinedButton.icon(
-                              onPressed: _isScanning
-                                  ? null
-                                  : _showBankFormScanOptions,
-                              icon: _isScanning
-                                  ? const SizedBox(
-                                      width: 18,
-                                      height: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.document_scanner_outlined),
-                              label: Text(
-                                t(
-                                  _isScanning
-                                      ? 'Reading form…'
-                                      : 'Scan the bank form',
-                                ),
-                              ),
-                            ),
-                          ],
                         ] else if (isBranchField) ...[
                           if (hasSelectedBankBranch) ...[
                             _selectedBankBranchCard(isHigh),

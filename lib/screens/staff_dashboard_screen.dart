@@ -5,8 +5,7 @@ import '../data/form_catalogue_data.dart';
 import '../services/accessibility_service.dart';
 import '../services/appointment_service.dart';
 
-/// Dedicated Staff Dashboard (Local Demo Mode) for publishing slots,
-/// accepting/declining pending booking requests, and managing queue status.
+/// Staff dashboard for publishing shared slots and managing booking requests.
 class StaffDashboardScreen extends StatefulWidget {
   const StaffDashboardScreen({super.key});
 
@@ -49,6 +48,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   DateTime _date = DateTime.now().add(const Duration(days: 1));
   List<Map<String, String>> _appointments = [];
   List<Map<String, String>> _availability = [];
+  String? _loadError;
 
   @override
   void initState() {
@@ -65,13 +65,45 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
   }
 
   Future<void> _reloadAll() async {
-    final slots = await AppointmentService.loadAvailability();
-    final bookings = await AppointmentService.loadAppointments();
+    try {
+      final membership = await AppointmentService.currentStaffMembership();
+      final slots = await AppointmentService.loadAvailability();
+      final bookings = await AppointmentService.loadAppointments();
+      if (!mounted) return;
+      setState(() {
+        if (_institutionController.text.isEmpty) {
+          _institutionController.text =
+              '${membership?['institution_name'] ?? ''}';
+        }
+        if (_locationController.text.isEmpty) {
+          _locationController.text = '${membership?['default_location'] ?? ''}';
+        }
+        final institution = '${membership?['institution_name'] ?? ''}'
+            .toLowerCase();
+        _availability = slots
+            .where((slot) => slot['institution']?.toLowerCase() == institution)
+            .toList();
+        _appointments = bookings
+            .where(
+              (booking) => booking['institution']?.toLowerCase() == institution,
+            )
+            .toList();
+        _loadError = null;
+      });
+    } catch (error) {
+      if (mounted) {
+        setState(
+          () => _loadError = error.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    }
+  }
+
+  void _showActionError(Object error) {
     if (!mounted) return;
-    setState(() {
-      _availability = slots;
-      _appointments = bookings;
-    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(error.toString().replaceFirst('Exception: ', ''))),
+    );
   }
 
   Future<void> _chooseDate() async {
@@ -129,26 +161,36 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     );
     if (duplicate) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(t('This demo slot is already published.'))),
+        SnackBar(content: Text(t('This slot is already published.'))),
       );
       return;
     }
 
-    await AppointmentService.publishAvailability(
-      serviceType: _serviceType,
-      service: _service,
-      institution: _institutionController.text.trim(),
-      location: _locationController.text.trim(),
-      date: _date,
-      slot: _selectedSlot,
-      counter: _publishCounter,
-      capacity: capacity,
-    );
-    await _reloadAll();
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(t('Demo slot published for customer view.'))),
-    );
+    try {
+      await AppointmentService.publishAvailability(
+        serviceType: _serviceType,
+        service: _service,
+        institution: _institutionController.text.trim(),
+        location: _locationController.text.trim(),
+        date: _date,
+        slot: _selectedSlot,
+        counter: _publishCounter,
+        capacity: capacity,
+      );
+      await _reloadAll();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(t('Slot published for customer view.'))),
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(error.toString().replaceFirst('Exception: ', '')),
+          ),
+        );
+      }
+    }
   }
 
   Future<void> _editSlotCapacity(Map<String, String> slot) async {
@@ -182,11 +224,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     );
     controller.dispose();
     if (updated == null) return;
-    await AppointmentService.updateAvailabilityCapacity(
-      slot['id'] ?? '',
-      updated,
-    );
-    await _reloadAll();
+    try {
+      await AppointmentService.updateAvailabilityCapacity(
+        slot['id'] ?? '',
+        updated,
+      );
+      await _reloadAll();
+    } catch (error) {
+      _showActionError(error);
+    }
   }
 
   Future<void> _declineRequest(Map<String, String> booking) async {
@@ -210,9 +256,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
             TextField(
               controller: reasonController,
               maxLines: 3,
-              decoration: InputDecoration(
-                labelText: t('Reason for customer'),
-              ),
+              decoration: InputDecoration(labelText: t('Reason for customer')),
             ),
           ],
         ),
@@ -232,11 +276,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
     final reason = reasonController.text;
     reasonController.dispose();
     if (confirmed != true) return;
-    await AppointmentService.declineBookingRequest(
-      booking['requestId'] ?? '',
-      reason: reason,
-    );
-    await _reloadAll();
+    try {
+      await AppointmentService.declineBookingRequest(
+        booking['requestId'] ?? '',
+        reason: reason,
+      );
+      await _reloadAll();
+    } catch (error) {
+      _showActionError(error);
+    }
   }
 
   @override
@@ -287,23 +335,25 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 .toList()
               ..sort((a, b) => (a['token'] ?? '').compareTo(b['token'] ?? ''));
 
-        final dateLabel = MaterialLocalizations.of(
-          context,
-        ).formatMediumDate(_date);
+        final dateLabel = MaterialLocalizations.of(context)
+            .formatMediumDate(_date);
 
         return Scaffold(
           backgroundColor: bg,
           appBar: AppBar(
             backgroundColor: cardColor,
             title: Text(
-              t('Staff dashboard (demo)'),
+              t('Staff dashboard'),
               style: TextStyle(color: textCol, fontWeight: FontWeight.bold),
             ),
             actions: [
               IconButton(
                 icon: const Icon(Icons.logout_rounded),
-                tooltip: t('Exit staff demo mode'),
-                onPressed: () => Navigator.of(context).pop(),
+                tooltip: t('Sign out'),
+                onPressed: () async {
+                  await AppointmentService.signOutStaff();
+                  if (context.mounted) Navigator.of(context).pop();
+                },
               ),
             ],
           ),
@@ -325,14 +375,17 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(Icons.admin_panel_settings_outlined, color: primary),
+                        Icon(
+                          Icons.admin_panel_settings_outlined,
+                          color: primary,
+                        ),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                t('Staff demo desk · Local device only'),
+                                t('Authorized staff desk'),
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: textCol,
@@ -341,7 +394,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                               const SizedBox(height: 4),
                               Text(
                                 t(
-                                  'Slots and approvals are saved only on this device. Real multi-device sync requires a configured backend (e.g. Firebase or Supabase).',
+                                  'Published slots and booking requests are shared with customers and authorized staff for this institution.',
                                 ),
                                 style: TextStyle(
                                   fontSize: 12.5 * a11y.textScale,
@@ -355,6 +408,16 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                     ),
                   ),
                   const SizedBox(height: 18),
+                  if (_loadError != null) ...[
+                    Text(
+                      _loadError!,
+                      style: TextStyle(
+                        color: Colors.red.shade800,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
 
                   // 1. PENDING REQUESTS
                   Row(
@@ -443,7 +506,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   const SizedBox(height: 10),
                   DropdownButtonFormField<String>(
                     initialValue: _serviceType,
-                    decoration: InputDecoration(labelText: t('Service provider')),
+                    decoration: InputDecoration(
+                      labelText: t('Service provider'),
+                    ),
                     items: ['Bank', 'Government service center']
                         .map(
                           (value) => DropdownMenuItem(
@@ -480,6 +545,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   const SizedBox(height: 10),
                   TextField(
                     controller: _institutionController,
+                    readOnly: true,
                     decoration: InputDecoration(
                       labelText: t('Bank or office name'),
                     ),
@@ -527,17 +593,18 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                         child: DropdownButtonFormField<String>(
                           initialValue: _publishCounter,
                           decoration: InputDecoration(labelText: t('Counter')),
-                          items: List.generate(
-                            6,
-                            (index) => 'Counter ${index + 1}',
-                          )
-                              .map(
-                                (value) => DropdownMenuItem(
-                                  value: value,
-                                  child: Text(t(value)),
-                                ),
-                              )
-                              .toList(),
+                          items:
+                              List.generate(
+                                    6,
+                                    (index) => 'Counter ${index + 1}',
+                                  )
+                                  .map(
+                                    (value) => DropdownMenuItem(
+                                      value: value,
+                                      child: Text(t(value)),
+                                    ),
+                                  )
+                                  .toList(),
                           onChanged: (value) => setState(
                             () => _publishCounter = value ?? 'Counter 1',
                           ),
@@ -560,7 +627,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   FilledButton.icon(
                     onPressed: _publishSlot,
                     icon: const Icon(Icons.publish_rounded),
-                    label: Text(t('Publish demo slot')),
+                    label: Text(t('Publish slot')),
                   ),
                   const SizedBox(height: 22),
 
@@ -576,7 +643,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                   const SizedBox(height: 8),
                   if (_availability.isEmpty)
                     Text(
-                      t('No demo slots published yet.'),
+                      t('No slots published yet.'),
                       style: const TextStyle(color: kMuted),
                     )
                   else
@@ -618,7 +685,10 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
           children: [
             Row(
               children: [
-                const Icon(Icons.pending_actions_rounded, color: Color(0xFFB45309)),
+                const Icon(
+                  Icons.pending_actions_rounded,
+                  color: Color(0xFFB45309),
+                ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -636,7 +706,9 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               ],
             ),
             const SizedBox(height: 4),
-            Text('${req['service']} · ${req['institution']} (${req['location']})'),
+            Text(
+              '${req['service']} · ${req['institution']} (${req['location']})',
+            ),
             Text('$dateLabel · ${req['slot']} · ${req['counter']}'),
             if (customerNote.isNotEmpty)
               Padding(
@@ -664,10 +736,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                 Expanded(
                   child: FilledButton.icon(
                     onPressed: () async {
-                      await AppointmentService.acceptBookingRequest(
-                        req['requestId'] ?? '',
-                      );
-                      await _reloadAll();
+                      try {
+                        await AppointmentService.acceptBookingRequest(
+                          req['requestId'] ?? '',
+                        );
+                        await _reloadAll();
+                      } catch (error) {
+                        _showActionError(error);
+                      }
                     },
                     icon: const Icon(Icons.check_rounded),
                     label: Text(t('Accept & token')),
@@ -763,11 +839,15 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
                           (counterBusy || !isNextArrived)
                       ? null
                       : () async {
-                          await AppointmentService.updateBookingStatus(
-                            booking['requestId'] ?? booking['token'] ?? '',
-                            next,
-                          );
-                          await _reloadAll();
+                          try {
+                            await AppointmentService.updateBookingStatus(
+                              booking['requestId'] ?? booking['token'] ?? '',
+                              next,
+                            );
+                            await _reloadAll();
+                          } catch (error) {
+                            _showActionError(error);
+                          }
                         },
                   icon: const Icon(Icons.arrow_forward_rounded),
                   label: Text(
@@ -831,10 +911,14 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
               onPressed: activeBookings
                   ? null
                   : () async {
-                      await AppointmentService.removeAvailability(
-                        slot['id'] ?? '',
-                      );
-                      await _reloadAll();
+                      try {
+                        await AppointmentService.removeAvailability(
+                          slot['id'] ?? '',
+                        );
+                        await _reloadAll();
+                      } catch (error) {
+                        _showActionError(error);
+                      }
                     },
               icon: const Icon(Icons.delete_outline_rounded),
             ),

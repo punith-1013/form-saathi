@@ -40,6 +40,7 @@ dependencies:
   pdf: ^3.13.1
   printing: ^5.15.1
   shared_preferences: ^2.5.4
+  supabase_flutter: ^2.18.5
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -74,7 +75,51 @@ flutter:
     - assets/tessdata/kan.traineddata
     - assets/karnataka_bank_branches.json
     - assets/fonts/NotoSansKannada.ttf
+    - assets/bank_forms/
+    - assets/bank_forms/originals/
+    - assets/bank_forms/pages/
+    - assets/bank_forms/pages/axis/
+    - assets/bank_forms/pages/axis_closure/
+    - assets/bank_forms/pages/bob/
+    - assets/bank_forms/pages/bob_debit/
+    - assets/bank_forms/pages/bob_nach/
+    - assets/bank_forms/pages/bob_neft/
+    - assets/bank_forms/pages/bob_request/
+    - assets/bank_forms/pages/bom/
+    - assets/bank_forms/pages/canara/
+    - assets/bank_forms/pages/canara_nomination/
+    - assets/bank_forms/pages/idfc_close/
+    - assets/bank_forms/pages/idfc_deposit/
+    - assets/bank_forms/pages/idfc_fd/
+    - assets/bank_forms/pages/idfc_liquidation/
+    - assets/bank_forms/pages/idfc_standing/
+    - assets/bank_forms/pages/idfc_stop/
+    - assets/bank_forms/pages/idfc_transfer/
+    - assets/bank_forms/pages/idfc_withdraw/
+    - assets/bank_forms/pages/pnb/
+    - assets/bank_forms/pages/sbi/
     - assets/fonts/OFL-NotoSansKannada.txt
+    - assets/bank_forms/pages/bob/
+    - assets/bank_forms/pages/sbi/
+    - assets/bank_forms/pages/axis/
+    - assets/bank_forms/pages/pnb/
+    - assets/bank_forms/pages/bom/
+    - assets/bank_forms/pages/canara/
+    - assets/bank_forms/pages/bob_neft/
+    - assets/bank_forms/pages/bob_request/
+    - assets/bank_forms/pages/bob_debit/
+    - assets/bank_forms/pages/axis_closure/
+    - assets/bank_forms/pages/idfc_deposit/
+    - assets/bank_forms/pages/idfc_withdraw/
+    - assets/bank_forms/pages/idfc_transfer/
+    - assets/bank_forms/pages/idfc_stop/
+    - assets/bank_forms/pages/idfc_standing/
+    - assets/bank_forms/pages/idfc_close/
+    - assets/bank_forms/pages/idfc_fd/
+    - assets/bank_forms/pages/idfc_liquidation/
+    - assets/bank_forms/pages/canara_nomination/
+    - assets/bank_forms/pages/bob_nach/
+    - assets/bank_forms/originals/
 
   # To add assets to your application, add an assets section, like this:
   # assets:
