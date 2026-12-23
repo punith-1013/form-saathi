@@ -10,6 +10,7 @@ import 'appointments_screen.dart';
 import 'assistant_chat_screen.dart';
 import 'conversation_flow_screen.dart';
 import 'form_overview_screen.dart';
+import 'guided_form_scan_screen.dart';
 import 'privacy_help_screen.dart';
 
 /// Uniquely styled, accessible home dashboard for FormSaathi.
@@ -564,6 +565,46 @@ class _HomeScreenState extends State<HomeScreen> {
                         reduceMotion: reduceMotion,
                         onTap: () => setState(
                           () => _selectedCategory = 'Karnataka Public Services',
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      _InteractiveDashboardCard(
+                        cardColor: cardColor,
+                        borderColor: isDark
+                            ? const Color(0xFF22D3EE).withValues(alpha: 0.4)
+                            : const Color(0xFFBAE6FD),
+                        borderWidth: 1.2,
+                        borderRadius: 16,
+                        reduceMotion: reduceMotion,
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const GuidedFormScanScreen(),
+                          ),
+                        ),
+                        child: ListTile(
+                          leading: const Icon(
+                            Icons.document_scanner_rounded,
+                            color: Color(0xFF1B5E83),
+                          ),
+                          title: Text(
+                            isKn
+                                ? 'ಮಾರ್ಗದರ್ಶಿ ಫಾರ್ಮ್ ಸ್ಕ್ಯಾನರ್'
+                                : 'Guided Form Scanner',
+                            style: TextStyle(
+                              color: textCol,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          subtitle: Text(
+                            isKn
+                                ? 'ಕಾಗದದ ಫಾರ್ಮ್ ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಮತ್ತು ಪ್ರತಿ ಬಾಕ್ಸ್‌ನಲ್ಲಿ ಹಂತ ಹಂತವಾಗಿ ಬರೆಯಿರಿ.'
+                                : 'Scan a paper form and get step-by-step box highlights.',
+                            style: TextStyle(color: mutedCol),
+                          ),
+                          trailing: const Icon(
+                            Icons.arrow_forward_ios_rounded,
+                            size: 16,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 12),

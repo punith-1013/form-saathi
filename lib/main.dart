@@ -26,6 +26,7 @@ export 'screens/conversation_flow_screen.dart';
 export 'screens/draft_review_screen.dart';
 export 'screens/export_submit_screen.dart';
 export 'screens/form_overview_screen.dart';
+export 'screens/guided_form_scan_screen.dart';
 export 'screens/home_screen.dart';
 export 'screens/privacy_help_screen.dart';
 export 'screens/staff_dashboard_screen.dart';

@@ -1,0 +1,501 @@
+================================================================================
+FORMSATHI (FORMSAATHI) — PROJECT REPORT & RESEARCH PAPER REFERENCE DOSSIER
+================================================================================
+Generated: 2026-12-24
+Project Folder: d:\projects\PBL 5TH SEM\Form sathi\form-saathi-main
+Package Name: form_saathi (version 1.0.0+1)
+Project Owner: Punith (GitHub: https://github.com/punith-1013)
+Platform Targets: Android (primary mobile), Web (Chrome), Windows/Linux/macOS/iOS
+                  (Flutter cross-platform project structure)
+
+--------------------------------------------------------------------------------
+1. ABSTRACT (ADAPTABLE FOR REPORT / RESEARCH PAPER)
+--------------------------------------------------------------------------------
+FormSaathi is a bilingual (English and Kannada) cross-platform Flutter mobile
+and web application designed to assist citizens—particularly first-time,
+elderly, low-literacy, and regional-language users—in understanding, preparing,
+and navigating banking and Karnataka public-service paper forms. Physical bank
+and government forms frequently present dense terminology, small print, rigid
+box layouts, and English-heavy instructions that lead to errors, rejections,
+and repeat branch visits. FormSaathi addresses these barriers through four
+integrated subsystems: (1) a deterministic conversational form-filling wizard
+with bilingual English/Kannada guidance, validation rules, and supporting
+document checklists; (2) an on-device Document Scanning and Optical Character
+Recognition (OCR) pipeline powered by Google Play Services ML Kit Document
+Scanner and Tesseract OCR (English + Kannada trained data) with regex-based
+structured field extraction; (3) an interactive Computer Graphics (CG) Guided
+Form Scanner overlay implemented with Flutter's CustomPainter that maps
+normalized section coordinates onto a scanned paper form inside a zoomable
+InteractiveViewer, using an even-odd spotlight cutout mask, glowing active
+bounding boxes, corner L-bracket ticks, animated RectTween transitions, and a
+floating bilingual instruction badge; and (4) a privacy-first local draft store,
+Kannada-Unicode PDF export engine, and optional Supabase-backed appointment and
+queue-coordination module with Row-Level Security (RLS).
+
+--------------------------------------------------------------------------------
+2. PROBLEM STATEMENT & MOTIVATION
+--------------------------------------------------------------------------------
+- Millions of citizens in India still interact with paper-based banking forms
+  (account opening, deposits, withdrawals, NEFT/RTGS, loans, cheque books,
+  address/mobile updates, account closure) and state public-service applications
+  (such as Karnataka Seva Sindhu / Nadakacheri caste & income certificates).
+- Key barriers:
+  * Language gap: Forms are predominantly in English or formal official prose.
+  * Cognitive & visual load: Small printed boxes, unclear abbreviations
+    (IFSC, PAN, CIF, Nominee, DD/MM/YYYY), and fear of making mistakes.
+  * Accessibility gaps: Elderly or visually impaired users struggle with small
+    fonts, low contrast, and typing on mobile keyboards.
+  * Repeated visits: Missing supporting documents (originals vs. photocopies)
+    or misfilled boxes cause rejections at bank counters and offices.
+  * Privacy risk: Unsupervised assistance or entering sensitive credentials
+    (PIN, CVV, OTP, passwords) exposes users to fraud.
+
+--------------------------------------------------------------------------------
+3. PROJECT OBJECTIVES & KEY CONTRIBUTIONS
+--------------------------------------------------------------------------------
+1. Bilingual accessibility: Instant English <-> Kannada switching across the
+   entire app without losing form progress, entered answers, or scanned images.
+2. Conversational guided filling: Break complex forms into single-question
+   steps with plain-language explanations, hints, examples, and deterministic
+   validation.
+3. On-device OCR & smart form matching: Extract text from camera scans, gallery
+   images, or PDFs (up to 6 pages) using local Tesseract OCR (`eng+kan`), and
+   match institution-specific keywords to prevent false-positive bank labeling.
+4. Interactive CG spatial guidance: Visually highlight *where* to write on the
+   user's own photographed paper form using a custom `CustomPainter` spotlight
+   overlay locked accurately to the `BoxFit.contain` image rectangle.
+5. Voice & visual inclusivity: Text-to-Speech (TTS) read-aloud, Speech-to-Text
+   (STT) answer input, adjustable text scaling, high-contrast mode, and dark
+   mode.
+6. Verifiable outputs: Generate a formal request letter, document checklist,
+   and printable/shareable Kannada-Unicode PDF using bundled NotoSansKannada
+   fonts.
+7. Privacy by design: Local-first drafts with explicit save consent, temporary
+   scan cleanup after OCR, and deterministic `SensitiveSecretGuard` blocking
+   PIN/CVV/OTP/password leaks.
+8. Visit coordination: Optional Supabase-backed appointment slots and
+   queue-number workflow separating customer anonymous sessions from
+   authenticated staff memberships.
+
+--------------------------------------------------------------------------------
+4. VERIFIED REPOSITORY & CODEBASE METRICS
+--------------------------------------------------------------------------------
+- Total Dart source files in lib/: 51
+- Total lines of Dart code in lib/: 19,199
+- Automated test files in test/: 5
+  * additional_bank_forms_test.dart
+  * appointment_service_test.dart
+  * bank_form_template_test.dart
+  * ocr_service_test.dart
+  * widget_test.dart
+- Supabase SQL migrations in supabase/migrations/: 4
+  * 202612010001_shared_appointments.sql
+  * 202612010002_staff_self_registration.sql
+  * 202612190001_staff_otp_registration.sql
+  * 202612200001_staff_email_otp_auto_activation.sql
+- Bundled Karnataka bank branches directory:
+  * File: assets/karnataka_bank_branches.json
+  * Verified branch records: 13,368
+- Bundled bank source form page directories (assets/bank_forms/pages/): 20
+  * axis, axis_closure
+  * bob, bob_debit, bob_nach, bob_neft, bob_request
+  * bom
+  * canara, canara_nomination
+  * idfc_close, idfc_deposit, idfc_fd, idfc_liquidation, idfc_standing,
+    idfc_stop, idfc_transfer, idfc_withdraw
+  * pnb
+  * sbi
+- Bundled OCR language models (assets/tessdata/):
+  * eng.traineddata (English)
+  * kan.traineddata (Kannada)
+  * Config: assets/tessdata_config.json
+- Bundled fonts:
+  * assets/fonts/NotoSansKannada.ttf (for accurate Kannada rendering in PDFs)
+
+--------------------------------------------------------------------------------
+5. TECHNOLOGY STACK & DEPENDENCIES (FROM pubspec.yaml)
+--------------------------------------------------------------------------------
+SDK & Framework:
+- Flutter: 3.50.4 (stable channel)
+- Dart SDK: 3.14.4 (`sdk: ^3.14.0` in pubspec.yaml)
+- UI Library: material_ui (^1.1.0), cupertino_icons (^1.0.8)
+
+Document Scanning, OCR & PDF:
+- Android native scanner: Google Play Services ML Kit Document Scanner
+  (`com.google.mlkit.vision.documentscanner`, MethodChannel
+  `formsaathi/document_scanner` in MainActivity.kt)
+- tesseract_ocr (^0.6.0): On-device Tesseract OCR (eng+kan / kan+eng)
+- image_picker (^1.2.4): Camera capture & gallery photo selection
+- file_picker (^13.4.1): PDF/image file selection
+- pdfx (^2.11.0): PDF page rendering to PNG for OCR (up to 6 pages)
+- pdf (^3.13.1): Programmatic PDF creation with Kannada Unicode embedding
+- printing (^5.15.1): Native PDF sharing and printing dialog
+
+Voice & Accessibility:
+- speech_to_text (^7.5.0): Voice input for answers (English & Kannada)
+- flutter_tts (^4.2.5): Read-aloud guidance (English & Kannada, engine-dependent)
+
+Storage & Backend:
+- shared_preferences (^2.5.4): Local persistent drafts, consent flag, language,
+  text scale, dark mode, high contrast, auto-read TTS preference
+- supabase_flutter (^2.18.5): Optional shared appointments backend (Auth,
+  Postgres, Row-Level Security)
+- web (^1.1.2): Web platform interoperability
+
+Code Quality:
+- flutter_lints (^6.0.0)
+- analysis_options.yaml
+
+Android Permissions (android/app/src/main/AndroidManifest.xml):
+- android.permission.CAMERA
+- android.permission.RECORD_AUDIO
+- android.permission.INTERNET
+- ML Kit metadata: com.google.mlkit.vision.DEPENDENCIES = document_ui
+
+--------------------------------------------------------------------------------
+6. SYSTEM ARCHITECTURE & MODULE MAP
+--------------------------------------------------------------------------------
+High-Level Architecture (ASCII):
+
+  +-------------------------------------------------------------------+
+  |                    Presentation Layer (lib/screens)               |
+  |  HomeScreen | GuidedFormScanScreen | ConversationFlowScreen       |
+  |  AssistantChatScreen | DraftReviewScreen | ExportSubmitScreen     |
+  |  AppointmentsScreen | StaffLoginScreen | StaffDashboardScreen     |
+  +-------------------------------+-----------------------------------+
+                                  |
+  +-------------------------------v-----------------------------------+
+  |             CG Overlay & Widgets (lib/widgets)                    |
+  |  FormOverlayPainter (CustomPainter: even-odd spotlight cutout,    |
+  |  cyan glow, L-brackets, floating badge, RectTween transitions)    |
+  +-------------------------------+-----------------------------------+
+                                  |
+  +-------------------------------v-----------------------------------+
+  |               Services & Engine Layer (lib/services)              |
+  |  OcrService (Tesseract + PDFx)  | FormMatcher (bank & rect math)  |
+  |  VoiceService (TTS / STT)       | BankLookupService (13,368 rows) |
+  |  PdfExportService (NotoSans)    | LetterGeneratorService          |
+  |  StorageService (local prefs)   | AccessibilityService            |
+  |  AppointmentService (Supabase)  | BackendConfig                   |
+  +-------------------------------+-----------------------------------+
+                                  |
+  +-------------------------------v-----------------------------------+
+  |           Data, Models & Platform Bridges                         |
+  |  lib/data/ (catalogue, bank forms, guided templates, KN/EN map)   |
+  |  lib/models/ (FormCatalogueItem, FormValidationRule,              |
+  |               SensitiveSecretGuard, FormTemplate, FormSectionStep)|
+  |  lib/src/ (document_scanner_io/stub, scan_image_input_io/web/stub)|
+  |  android/.../MainActivity.kt (ML Kit Document Scanner channel)    |
+  +-------------------------------------------------------------------+
+
+Key Modules & Responsibilities:
+- lib/main.dart: App entry point, Supabase init, accessibility & language init,
+  global text scaler wrapper.
+- lib/data/form_catalogue_data.dart: Core banking & Karnataka Seva Sindhu
+  service definitions, bilingual translation helper `t()`, and theme tokens.
+- lib/data/guided_form_templates.dart: Pre-mapped normalized bounding-box
+  templates (Canara Bank Savings, SBI Account Opening, Karnataka Seva Sindhu
+  Caste & Income) + smart field-aware fallback generator from OCR text.
+- lib/data/guided_form_strings.dart: Strict bilingual (English / Kannada only)
+  UI string dictionary for the Guided Form Scanner.
+- lib/models/form_catalogue_model.dart: Deterministic validation engine
+  (required, phone, Aadhaar, PAN, IFSC, pincode, DOB, email, numberOnly,
+  rationCard, customRegex, crossField) + `SensitiveSecretGuard` + `SavedDraft`.
+- lib/models/guided_form_template.dart: `FormTemplate` & `FormSectionStep`
+  models with normalized `0.0..1.0` coordinates and `institutionKeywords`.
+- lib/services/ocr_service.dart: Tesseract OCR wrapper (`eng+kan` / `kan+eng`),
+  multi-page PDF rendering (max 6 pages), structured field extraction (Aadhaar,
+  PAN, DOB, phone, etc.), and mapping to form questions.
+- lib/services/form_matcher.dart:
+  * `matchOcrText()`: Enforces `institutionKeywords` so generic phrases like
+    "savings account" or "account opening" never falsely label an HDFC/Axis/
+    ICICI form as Canara Bank or SBI.
+  * `detectBankName()`: Identifies 18+ Indian banks (HDFC, ICICI, Axis, Kotak,
+    BOB, PNB, Union Bank, Bank of India, Indian Bank, IDFC FIRST, IndusInd,
+    Yes Bank, Karnataka Bank, Federal Bank, Canara, SBI) for honest labeling.
+  * `computeContainedImageRect()` & `denormalizeRect()`: Exact `BoxFit.contain`
+    coordinate mapping.
+- lib/widgets/form_overlay_painter.dart: CustomPainter CG overlay renderer.
+- lib/screens/guided_form_scan_screen.dart: Complete interactive Guided Form
+  Scanner with top bar bilingual pill toggle, progress banner, zoomable
+  InteractiveViewer viewport, tap-to-jump section boxes, TTS/STT bottom sheet,
+  and Finish & Save summary sheet.
+- lib/services/storage_service.dart: Local persistence via SharedPreferences.
+- lib/services/pdf_export_service.dart: PDF builder with bundled
+  NotoSansKannada font, formal letter, checklist, and draft disclaimer banner.
+- lib/services/voice_service.dart: Unified TTS & STT wrapper with Android/Web
+  language checks and missing-voice guidance.
+- lib/services/bank_lookup_service.dart: Fast search over 13,368 bundled
+  Karnataka bank branches (bank, branch, city, district, IFSC).
+- lib/services/appointment_service.dart: Supabase-backed slot publishing,
+  customer requests, staff accept/decline decisions, and queue status tracking.
+
+--------------------------------------------------------------------------------
+7. FEATURE HIGHLIGHT: COMPUTER GRAPHICS (CG) DYNAMIC SPOTLIGHT & BOX OVERLAY
+--------------------------------------------------------------------------------
+**THIS IS A CORE TECHNICAL HIGHLIGHT OF FORMSAATHI.**
+Unlike ordinary form apps that only show a static checklist, FormSaathi uses a
+real-time, hardware-accelerated 2D Computer Graphics (CG) rendering pipeline
+built with Flutter's `CustomPainter` (`lib/widgets/form_overlay_painter.dart`)
+and coordinate mapper (`lib/services/form_matcher.dart`) to turn any captured
+paper form photo into an interactive, step-by-step spatial guide.
+
+A. Three-Stage Coordinate Transformation Pipeline (ASCII Diagram)
+
+   [Stage 1: Normalized Form Space]   [Stage 2: Viewport Projection]
+   Unit Square [0.0, 1.0] x [0.0, 1.0]   EXIF-aware BoxFit.contain
+   (left, top, right, bottom)        -->   imageRect inside (W_c x H_c)
+                                                  |
+                                                  v
+                                    [Stage 3: Interactive Affine Space]
+                                    InteractiveViewer + Matrix4
+                                    (pinch zoom 1.0x–4.0x + pan)
+                                    Locked pixel-perfectly to paper lines
+
+   Formally, for intrinsic image size (W_i, H_i) decoded via
+   `ui.decodeImageFromList()` (honoring EXIF orientation) and viewport size
+   (W_c, H_c), let a_i = W_i / H_i and a_c = W_c / H_c:
+     - If a_i > a_c: W_d = W_c,       H_d = W_c / a_i
+     - Else:         H_d = H_c,       W_d = H_c * a_i
+     - Origin:       x_0 = (W_c - W_d)/2,  y_0 = (H_c - H_d)/2
+   Every normalized box n = (l, t, r, b) in [0, 1]^4 maps to screen space via:
+     screenRect = (x_0 + l*W_d, y_0 + t*H_d, x_0 + r*W_d, y_0 + b*H_d).
+
+   Because boxes are stored in normalized space rather than hardcoded pixels,
+   the CG overlay is completely resolution- and aspect-ratio-independent across
+   different phone screens, notches, and photo resolutions.
+
+B. Spotlight Cutout Mask via Even-Odd Parity Rule (2D CSG Masking)
+   To focus user attention exclusively on the active paper box without hiding
+   its surrounding context, FormSaathi constructs a single composite vector path:
+     maskPath = Path(fillType: evenOdd)
+                  .addRect(fullViewportRect)
+                  .addRRect(activeRoundedRect)
+   Under the **even-odd (Jordan curve parity) fill rule**:
+     - Points outside the active box have winding parity = 1 (ODD) -> shaded
+       with translucent dark overlay (black, alpha = 0.44).
+     - Points inside the active box have winding parity = 2 (EVEN) -> unshaded
+       (100% clear window onto the scanned paper form).
+   This produces a crisp, anti-aliased spotlight cutout in a single GPU draw
+   call with zero offscreen bitmap allocation.
+
+C. Multi-Layer CG Rendering Stack (Back-to-Front Painter's Algorithm)
+   Layer 1 — Scanned Raster Image: `Image.memory` rendered with `BoxFit.contain`.
+   Layer 2 — Outer Framing Corner Marks: Subtle L-shaped registration brackets
+             inset inside `imageRect` to visually anchor the document bounds.
+   Layer 3 — Spotlight Cutout Mask: Translucent even-odd mask dimming all
+             inactive regions of the form.
+   Layer 4 — Completed Steps (i < currentStep):
+             Faint translucent green tint (`#22C55E`, alpha 0.14), crisp green
+             rounded border, and a vector circle + checkmark polyline in the
+             top-right corner for instant progress feedback.
+   Layer 5 — Upcoming Steps (i > currentStep):
+             Arc-length-parameterized dashed outlines drawn by traversing
+             `Path.computeMetrics()` with dash = 5 px and gap = 4 px in
+             low-opacity white (alpha 0.42), hinting at remaining steps
+             without cluttering the active box.
+   Layer 6 — Active Step Highlight (i == currentStep):
+             * Outer Glow Halo: Expanded rounded rect stroked with cyan
+               (`#22D3EE`, alpha 0.45) and Gaussian blur filter
+               (`MaskFilter.blur(BlurStyle.normal, 6.0)`).
+             * Inner Input-Strip Highlight: Subtle filled/stroked sub-region
+               highlighting the lower writable strip (42%–100% of box height).
+             * Crisp Vector Border: 2.4 px cyan rounded rectangle.
+             * Corner L-Bracket Ticks: High-contrast white 2.8 px corner ticks
+               offset 4 px outside the active box for HUD-style precision.
+   Layer 7 — Viewport-Clamped Floating Pill Badge:
+             Vector rounded-pill label displaying "FILL THIS SECTION" (EN) or
+             "ಇಲ್ಲಿ ಭರ್ತಿ ಮಾಡಿ" (KN) with a drawn pencil glyph and soft drop
+             shadow. Collision-aware clamping keeps the badge fully inside the
+             viewport (automatically flipping *below* the box if top space is
+             insufficient).
+
+D. Parametric Animation & Kinematic Transitions (`RectTween`)
+   When advancing (`NEXT`), stepping back (`Previous`), or tapping another box
+   directly on the form:
+   - An `AnimationController` (duration = 350 ms) drives a cubic Bézier easing
+     curve (`Curves.easeInOut`) over a `RectTween(begin: fromRect, end: toRect)`.
+   - Both the spotlight cutout hole AND the glowing cyan box + L-brackets +
+     floating badge interpolate smoothly frame-by-frame inside `Canvas.paint()`,
+     maintaining visual continuity (motion-guided spatial tracking) so the
+     user's eye naturally follows the box to the next line on the paper form.
+
+E. Interactive Hit-Testing & Matrix4 Auto-Panning
+   - Each section's projected `screenRect` has a synchronized transparent
+     `GestureDetector` hit target so users can tap *any* box directly on the
+     scanned form to jump to that step.
+   - Inside `InteractiveViewer`, a `TransformationController` maintains a 4x4
+     homogeneous affine matrix (`Matrix4`). When zoomed in (`scale > 1.05`),
+     stepping to a new box computes clamped translation offsets `(dx, dy)` and
+     updates the matrix (`translateByDouble` + `scaleByDouble`) to smoothly
+     re-center the newly active box in the visible area above the bottom sheet.
+
+F. Why This CG Approach Is Notable for a Research Paper
+   - **Zero-blur vector sharpness**: Pure `Canvas` vector primitives stay razor
+     sharp at up to 4.0x zoom (unlike raster overlay PNGs).
+   - **Reduced cognitive load & visual search**: Even-odd spotlighting plus
+     semantic color coding (cyan = active, green+✓ = done, dashed white = next)
+     eliminates hunting across dense multi-column bank forms.
+   - **Spatial continuity**: 350 ms `RectTween` transitions help elderly and
+     first-time users track *which* line moved next.
+   - **Low memory & mobile-friendly**: Single-pass `CustomPainter` with
+     `shouldRepaint()` diffing redraws only when step index, animated rect,
+     image rect, or language changes.
+
+--------------------------------------------------------------------------------
+8. ANTI-HALLUCINATION, VALIDATION & PRIVACY GUARDRAILS
+--------------------------------------------------------------------------------
+- Institution-Locked Form Matching:
+  Generic words like "savings account" or "account opening" alone cannot trigger
+  a bank template match. At least one `institutionKeywords` token must match
+  (e.g., `canara`/`cnrb`, `sbi`/`sbin`, `seva sindhu`/`nadakacheri`). If an
+  unmapped bank (such as HDFC Bank) is scanned, the app explicitly notifies the
+  user instead of applying another bank's layout.
+- Smart Fallback Guidance:
+  When no pre-mapped template matches, `buildFallbackTemplateFromOcr()` filters
+  OCR noise lines, prioritizes lines containing real form-field keywords
+  (name, DOB, father/spouse, address, PIN, mobile, email, PAN, Aadhaar, nominee,
+  branch, IFSC, signature, income), and assigns accurate bilingual hints and
+  examples while stating that box positions are approximate.
+- `SensitiveSecretGuard`:
+  Deterministically scans user inputs to detect and warn against entering ATM
+  PINs, CVVs, OTPs, or passwords.
+- Local-First Data Lifecycle:
+  * Temporary scan image files created for Tesseract OCR are deleted immediately
+    after extraction (`cleanupOcrImageInput()`).
+  * Drafts require local storage consent and remain on-device in
+    `SharedPreferences` unless the user explicitly exports a PDF or submits an
+    appointment request.
+- Disclaimer & Safety Framing:
+  Generated PDFs and previews explicitly carry a draft-only banner stating they
+  are not official submissions or eligibility guarantees.
+
+--------------------------------------------------------------------------------
+9. BACKEND & DATABASE DESIGN (OPTIONAL SHARED APPOINTMENTS)
+--------------------------------------------------------------------------------
+- Provider: Supabase (Auth + PostgreSQL + Row-Level Security)
+- Configuration: Supplied at build/run time via `--dart-define=SUPABASE_URL=...`
+  and `--dart-define=SUPABASE_PUBLISHABLE_KEY=...` (never hardcodes secret or
+  `service_role` keys).
+- Roles & Auth:
+  * Customers use anonymous Supabase sign-ins tied to the app installation.
+  * Authorized staff sign in via provisioned accounts or demo email OTP
+    auto-activation migration (`202612200001_staff_email_otp_auto_activation.sql`).
+  * Note: The self-registration email OTP flow is explicitly documented as a
+    demo flow and should not be used with real institutional data without
+    admin-controlled authorization.
+- Transactional Workflows:
+  * Staff publish service slots for their institution.
+  * Customers browse and request slots (pending state).
+  * Staff accept/decline, issue FormSaathi queue numbers, and update counter
+    status.
+
+--------------------------------------------------------------------------------
+10. BUILD, VERIFICATION & TOOLCHAIN ENVIRONMENT
+--------------------------------------------------------------------------------
+Verified build environment (Windows 11):
+- Flutter SDK: D:\flutter (3.50.4 stable, Dart 3.14.4)
+- Android SDK: 36.0.0 & 34, NDK 28.2.13676358, CMake 3.22.1
+- Static analysis: `flutter analyze` -> "No issues found!"
+- Release APK build output:
+  * Path: build\app\outputs\flutter-apk\app-release.apk
+  * Size: 216.6 MB (includes bundled Kannada/English Tesseract traineddata,
+    NotoSansKannada font, 13,368 branch records, and 20 bank form page assets)
+- Note on Gradle Windows build: `kotlin.incremental=false` was added to
+  `android/gradle.properties` to prevent a Kotlin incremental cache lock error
+  (`Could not close incremental caches`) on Windows with Gradle 9.5.0.
+- Web target: Verified launching on Google Chrome (debug mode). Note: ML Kit
+  Document Scanner is Android-only; web falls back to file/image selection.
+
+--------------------------------------------------------------------------------
+11. KNOWN LIMITATIONS (FOR PAPER "LIMITATIONS / THREATS TO VALIDITY")
+--------------------------------------------------------------------------------
+1. Fixed template layouts: Pre-mapped normalized bounding boxes currently exist
+   for 3 guided templates (Canara Bank Savings, SBI Account Opening, Karnataka
+   Seva Sindhu Caste & Income). Other banks (e.g., HDFC, Axis, ICICI) currently
+   use OCR-derived approximate sequential boxes until their exact page layouts
+   are mapped.
+2. OCR accuracy dependence: Physical scan quality is affected by lighting,
+   skew, shadows, handwriting, low-resolution cameras, and Kannada font styles.
+   PDF OCR is capped at 6 pages per document.
+3. Device-dependent speech: Kannada TTS and STT availability depends on the
+   speech engine and installed voice packs on the user's phone/browser.
+4. No automatic official submission: FormSaathi generates preparation drafts
+   and queue coordination numbers only; it does not submit forms directly to
+   bank or government portals.
+5. Anonymous customer identity: Appointment identities without login are tied
+   to the app installation and cannot be recovered across reinstalls.
+6. Large APK footprint (216.6 MB): Primarily caused by bundled OCR traineddata
+   models (`eng.traineddata`, `kan.traineddata`), bank form page images, and
+   native libraries (could be reduced via App Bundles / ABI splits / on-demand
+   model downloads).
+7. Legacy KGP warning: `flutter_tts` and `pdfx` still apply the older Kotlin
+   Gradle Plugin (KGP); future Flutter versions will require plugin upgrades.
+
+--------------------------------------------------------------------------------
+12. SUGGESTED EVALUATION METRICS FOR A RESEARCH PAPER
+--------------------------------------------------------------------------------
+If conducting user studies or quantitative evaluation, measure:
+1. Form Completion Time (seconds): Paper-only vs. FormSaathi Guided Scanner.
+2. Field Error / Rejection Rate (%): Incorrect format (DOB, PAN, IFSC, prefixes
+   like Mr./Ms.) before vs. after using FormSaathi.
+3. System Usability Scale (SUS) Score: Across English and Kannada cohorts.
+4. OCR Character Error Rate (CER) / Word Error Rate (WER): Clean printed forms
+   vs. angled mobile photos under indoor/outdoor lighting (English vs. Kannada).
+5. Form Classification Precision / Recall: Test across Canara, SBI, HDFC, Axis,
+   ICICI, and Seva Sindhu samples to measure false-positive reduction after
+   adding `institutionKeywords`.
+6. Accessibility Impact: Task success rate with text scaling (1.3x–1.5x), high
+   contrast, and TTS read-aloud enabled vs. disabled.
+7. Rendering Performance: Frame time (FPS / ms per frame) of `FormOverlayPainter`
+   during 350 ms `RectTween` transitions and pinch-to-zoom gestures.
+
+--------------------------------------------------------------------------------
+13. FUTURE WORK & RESEARCH DIRECTIONS
+--------------------------------------------------------------------------------
+- Word/line-level OCR bounding-box anchoring (e.g., ML Kit Text Recognition v2
+  or Tesseract hOCR/TSV box output) to snap CG overlay boxes directly onto the
+  exact printed coordinates of *any* unseen bank form (HDFC, ICICI, Axis, etc.).
+- Homography / perspective-aware template warping for tilted camera captures.
+- Expansion to additional Indian regional languages (Hindi, Tamil, Telugu,
+  Marathi, Malayalam) with localized TTS/STT packs.
+- APK size reduction using Android App Bundles (`flutter build appbundle`),
+  ABI splits, WebP compression for form assets, and downloadable OCR packs.
+- Authenticated customer accounts for cross-device draft sync and appointment
+  recovery (with end-to-end encryption).
+- Official institutional partnerships for direct form validation rules and
+  verified appointment/queue API integration.
+
+--------------------------------------------------------------------------------
+14. SUGGESTED RESEARCH PAPER OUTLINE & KEYWORDS
+--------------------------------------------------------------------------------
+Suggested Title Options:
+- "FormSaathi: A Bilingual Accessibility-First Mobile Assistant with Dynamic
+  Computer Graphics Overlays for Guided Paper Form Filling"
+- "Bridging the Digital Divide in Public-Service Forms Using On-Device OCR,
+  Bilingual Guidance, and Interactive Spatial Overlays"
+
+Suggested IEEE / Conference Paper Outline:
+I.    Introduction (paper form barriers in India, motivation, contributions)
+II.   Related Work (e-Governance portals, mobile OCR, AR/CG document guidance,
+      assistive interfaces for low-literacy & regional-language users)
+III.  System Architecture & Design (modular Flutter architecture, privacy-first
+      local design, bilingual state management)
+IV.   Methodology
+      A. On-Device Document Scanning & OCR Pipeline (ML Kit + Tesseract)
+      B. Institution-Locked Form Identification & Smart Fallback
+      C. CG Dynamic Bounding-Box Overlay (`BoxFit.contain`, even-odd mask,
+         RectTween animation, InteractiveViewer synchronization)
+      D. Deterministic Validation, Secret Guard & Kannada PDF Generation
+      E. Optional Supabase Queue & Appointment Coordination (RLS)
+V.    Implementation Details (verified metrics, tech stack, Android build notes)
+VI.   Evaluation Plan / Results (accuracy, usability, latency, error reduction)
+VII.  Limitations, Ethics & Privacy Considerations
+VIII. Conclusion & Future Work
+
+Suggested Keywords:
+Assistive Technology, Bilingual UI, Kannada NLP/OCR, Tesseract OCR, ML Kit
+Document Scanner, CustomPainter Overlay, e-Governance, Digital Inclusion,
+Flutter Cross-Platform, Privacy-by-Design, Banking Accessibility, Row-Level
+Security.
+================================================================================
