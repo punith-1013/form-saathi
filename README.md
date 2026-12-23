@@ -11,6 +11,7 @@ FormSaathi is developed by [Punith](https://github.com/punith-1013) for people w
 - **Public services** — Prepare a Karnataka Seva Sindhu caste and income certificate request with a checklist of supporting documents.
 - **Bank and branch search** — Search the bundled Karnataka branch directory by bank, branch, city, district, or IFSC. A manual entry option is available when a branch is missing.
 - **Document scanning** — Capture a document or select an image or PDF. OCR extracts text and suggests matching answers for review. The Android camera flow can use the document scanner provided by Google Play services when available.
+- **Guided Form Scanner (CG Overlay)** — Scan a paper form and follow an interactive step-by-step spotlight overlay drawn directly over the image (`CustomPainter`). The active box is highlighted with a cyan glow, corner L-bracket ticks, a `FILL THIS SECTION` / `ಇಲ್ಲಿ ಭರ್ತಿ ಮಾಡಿ` badge, and smooth `RectTween` transitions inside a zoomable `InteractiveViewer`. Completed steps show a green checkmark, upcoming steps show dashed outlines, and tapping any box jumps straight to it. Pre-mapped templates cover Canara Bank Savings, SBI Account Opening, and Karnataka Seva Sindhu Caste & Income, while unrecognized banks (e.g., HDFC, ICICI, Axis) are detected honestly and offered OCR-based auto-generated steps or manual template selection.
 - **Voice and accessibility** — Switch between English and Kannada, use speech input or read-aloud guidance, adjust text size, and select high contrast or dark mode. Voice availability depends on the device and installed speech engines.
 - **Form preview and export** — Review and edit answers, view a service-specific filled FormSaathi sample, generate a request letter, and export or print a PDF with the document checklist.
 - **Local drafts** — Save a draft with consent and reopen it later on the same device or browser profile.
@@ -38,6 +39,12 @@ The app uses Dart and Flutter. The main components are organized as follows.
 | `lib/data/form_catalogue_data.dart` | Service definitions and English/Kannada text |
 | `lib/models/form_catalogue_model.dart` | Form fields, validation rules, and document checklist models |
 | `lib/screens/` | Dashboard, guided questions, branch picker, review, assistant, and appointment screens |
+| `lib/screens/guided_form_scan_screen.dart` | Guided Form Scanner with `English` \| `ಕನ್ನಡ` pill toggle, zoomable viewport, TTS/STT guidance sheet, and Review & Save summary |
+| `lib/widgets/form_overlay_painter.dart` | `CustomPainter` CG overlay with `PathFillType.evenOdd` spotlight cutout, glowing active box, L-bracket ticks, floating badge, and step status styling |
+| `lib/services/form_matcher.dart` | Institution-locked OCR form matching, Indian bank name detection, and EXIF-aware `BoxFit.contain` coordinate mapping |
+| `lib/data/guided_form_templates.dart` | Normalized (`0.0–1.0`) guided templates (Canara, SBI, Seva Sindhu) and field-aware OCR fallback generator |
+| `lib/data/guided_form_strings.dart` | Bilingual (`English` / `ಕನ್ನಡ`) UI strings for the Guided Form Scanner |
+| `lib/models/guided_form_template.dart` | `FormTemplate` and `FormSectionStep` data models |
 | `lib/services/ocr_service.dart` | OCR, text extraction, and matching recognized values to fields |
 | `lib/services/voice_service.dart` | Speech input and text to speech |
 | `lib/services/bank_lookup_service.dart` | Loading and searching the bundled branch directory |
@@ -102,6 +109,7 @@ The output is `build/app/outputs/flutter-apk/app-release.apk`. A new build is ne
 - Appointment slots and requests sync through the configured Supabase project. Staff accounts must be provisioned and associated with an institution by an administrator. Each customer's anonymous appointment identity is tied to that app installation; reinstalling or changing devices will not restore that identity. Account recovery requires a future customer sign-in feature.
 - Slots and queue numbers are managed by authorized participating staff in FormSaathi. The app is not integrated with bank or government appointment systems, and a FormSaathi queue number does not by itself reserve an institution's official appointment or guarantee service. Institutions must authorize and operate this workflow before relying on it.
 - Scanning quality depends on the image, language, platform, and available OCR components. PDF scanning processes up to six pages. Always review suggested values.
+- In the Guided Form Scanner, exact normalized box layouts are currently pre-mapped for Canara Bank Savings, SBI Account Opening, and Karnataka Seva Sindhu Caste & Income. Other recognized banks (such as HDFC, ICICI, or Axis) use approximate OCR-derived sequential boxes until their exact page layouts are mapped.
 - Saved drafts and settings are stored on the current device or browser profile. Appointment requests send the customer's name and optional visit note to the configured Supabase project for authorized staff to review. Never enter passwords, PINs, CVVs, or one-time codes.
 - Kannada speech depends on the voice and recognition support available on the device. If a voice is unavailable, use the text controls.
 
