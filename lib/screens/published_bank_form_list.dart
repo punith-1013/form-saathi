@@ -6,16 +6,25 @@ import '../data/form_catalogue_data.dart';
 import '../data/published_bank_forms.dart';
 
 /// Read-only originals. Filled drafts remain in the normal review workflow.
-class PublishedBankFormList extends StatelessWidget {
+class PublishedBankFormList extends StatefulWidget {
   const PublishedBankFormList({super.key, required this.serviceId});
   final String serviceId;
 
   @override
+  State<PublishedBankFormList> createState() => _PublishedBankFormListState();
+}
+
+class _PublishedBankFormListState extends State<PublishedBankFormList> {
+  String? selectedBank;
+
+  @override
   Widget build(BuildContext context) {
     final forms = publishedBankForms
-        .where((f) => f.supports(serviceId))
+        .where((f) => f.supports(widget.serviceId))
         .toList();
     if (forms.isEmpty) return const SizedBox.shrink();
+    final banks = forms.map((f) => f.bank).toSet().toList()..sort();
+    final activeBank = banks.contains(selectedBank) ? selectedBank : null;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -31,7 +40,21 @@ class PublishedBankFormList extends StatelessWidget {
                 'View the bank’s original form. Guided filling is available for mapped bank and service combinations.',
               ),
             ),
-            for (final form in forms)
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              initialValue: activeBank ?? '',
+              decoration: InputDecoration(labelText: t('Bank')),
+              isExpanded: true,
+              items: [
+                DropdownMenuItem(value: '', child: Text(t('All banks'))),
+                for (final bank in banks)
+                  DropdownMenuItem(value: bank, child: Text(bank)),
+              ],
+              onChanged: (value) => setState(() {
+                selectedBank = value == '' ? null : value;
+              }),
+            ),
+            for (final form in forms.where((f) => activeBank == null || f.bank == activeBank))
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.picture_as_pdf_rounded),
@@ -40,7 +63,7 @@ class PublishedBankFormList extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right_rounded),
                 onTap: () => Navigator.of(context).push(
                   MaterialPageRoute(
-                    builder: (_) => _PublishedFormPreview(form: form),
+                    builder: (_) => PublishedFormPreview(form: form),
                   ),
                 ),
               ),
@@ -51,14 +74,14 @@ class PublishedBankFormList extends StatelessWidget {
   }
 }
 
-class _PublishedFormPreview extends StatefulWidget {
-  const _PublishedFormPreview({required this.form});
+class PublishedFormPreview extends StatefulWidget {
+  const PublishedFormPreview({super.key, required this.form});
   final PublishedBankForm form;
   @override
-  State<_PublishedFormPreview> createState() => _PublishedFormPreviewState();
+  State<PublishedFormPreview> createState() => _PublishedFormPreviewState();
 }
 
-class _PublishedFormPreviewState extends State<_PublishedFormPreview> {
+class _PublishedFormPreviewState extends State<PublishedFormPreview> {
   late final Future<Uint8List> bytes = rootBundle
       .load(widget.form.asset)
       .then(

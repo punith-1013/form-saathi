@@ -1,15 +1,19 @@
 import 'dart:async';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart' show mapEquals;
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/form_catalogue_data.dart';
 import '../data/guided_form_strings.dart';
 import '../data/guided_form_templates.dart';
+import '../models/bank_form_template.dart';
 import '../models/form_catalogue_model.dart';
 import '../models/guided_form_template.dart';
+import '../services/bank_guided_adapter.dart';
 import '../services/form_matcher.dart';
 import '../services/ocr_service.dart';
 import '../services/pdf_export_service.dart';
@@ -19,6 +23,7 @@ import '../src/document_scanner_stub.dart'
     if (dart.library.io) '../src/document_scanner_io.dart'
     as document_scanner;
 import '../widgets/form_overlay_painter.dart';
+import 'filled_pdf_preview_screen.dart';
 
 /// Interactive "Guided Form Scanner & Step-by-Step CG Overlay" screen.
 class GuidedFormScanScreen extends StatefulWidget {
@@ -27,11 +32,17 @@ class GuidedFormScanScreen extends StatefulWidget {
     this.initialImageBytes,
     this.initialTemplateId,
     this.initialOcrText,
+    this.initialBankTemplate,
+    this.initialBankAnswers = const {},
+    this.selectedServiceTitle,
   });
 
   final Uint8List? initialImageBytes;
   final String? initialTemplateId;
   final String? initialOcrText;
+  final BankFormTemplate? initialBankTemplate;
+  final Map<String, String> initialBankAnswers;
+  final String? selectedServiceTitle;
 
   @override
   State<GuidedFormScanScreen> createState() => _GuidedFormScanScreenState();
@@ -57,9 +68,28 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
   Size _lastViewportSize = Size.zero;
 
   FormTemplate? _activeTemplate;
+  BankFormTemplate? _activeBankTemplate;
+  Map<String, int> _bankStepPages = {};
+  int _currentPage = 0;
   bool _isAutoDetected = false;
   int _currentStepIndex = 0;
   final Map<String, String> _answers = {};
+  Map<String, String>? _cachedAnswerSnapshot;
+  Map<String, String>? _cachedExportAnswers;
+  BankFormTemplate? _cachedExportTemplate;
+
+  Map<String, String> _bankExportAnswers(BankFormTemplate bank) {
+    if (!identical(bank, _cachedExportTemplate) ||
+        !mapEquals(_answers, _cachedAnswerSnapshot)) {
+      _cachedExportTemplate = bank;
+      _cachedAnswerSnapshot = Map.of(_answers);
+      _cachedExportAnswers = BankGuidedAdapter.buildAnswersForExport(
+        bank,
+        _answers,
+      );
+    }
+    return _cachedExportAnswers!;
+  }
 
   bool _isScanning = false;
   bool _isListening = false;
@@ -69,17 +99,30 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
   @override
   void initState() {
     super.initState();
-    _boxAnimController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 350),
-    )..addListener(() {
-        if (mounted) setState(() {});
-      });
+    _boxAnimController =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 350),
+        )..addListener(() {
+          if (mounted) setState(() {});
+        });
 
     _transformController.addListener(() {
       final scale = _transformController.value.getMaxScaleOnAxis();
       if ((scale - _currentScale).abs() > 0.02 && mounted) {
         setState(() => _currentScale = scale);
+      }
+    });
+
+    _inputController.addListener(() {
+      final step = _currentStep;
+      if (step == null || _activeBankTemplate == null) return;
+      if (_isBankSection) return;
+      final trimmed = _inputController.text.trim();
+      if (_answers[step.id] != trimmed && mounted) {
+        setState(() {
+          _answers[step.id] = trimmed;
+        });
       }
     });
 
@@ -92,11 +135,32 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       }
     }
 
-    if (widget.initialImageBytes != null) {
+    if (widget.initialBankTemplate != null) {
+      _loadBankTemplate(
+        widget.initialBankTemplate!,
+        initialAnswers: widget.initialBankAnswers,
+      ).catchError((Object error) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Could not load the bank form. Please try again.'),
+            ),
+          );
+        }
+      });
+    } else if (widget.initialImageBytes != null) {
       _loadImageBytes(
         widget.initialImageBytes!,
         ocrTextOverride: widget.initialOcrText,
       );
+    } else if (widget.initialTemplateId == null ||
+        widget.initialTemplateId == 'sbi_savings') {
+      // Open a clearly identified reference form so the guided overlay is
+      // visible immediately. The camera button can scan the user's own form.
+      final sbi = BankFormTemplates.all.where((t) => t.folder == 'sbi');
+      if (sbi.isNotEmpty) {
+        _loadBankTemplate(sbi.first).catchError((Object _) {});
+      }
     }
   }
 
@@ -121,6 +185,204 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
     return template.steps[idx];
   }
 
+  bool get _isBankSection =>
+      _activeBankTemplate != null &&
+      (_currentStep?.id.startsWith('sbi-section-') == true ||
+          _currentStep?.id.startsWith('bank-section-') == true);
+
+  List<String> _keysForSection(int index) {
+    final bank = _activeBankTemplate;
+    if (bank == null) return const [];
+    if (bank.folder == 'sbi') return BankGuidedAdapter.sbiSections[index];
+    return BankGuidedAdapter.sectionGroups(
+      bank,
+    )[index].map((slot) => BankGuidedAdapter.canonicalKey(slot.key)).toList();
+  }
+
+  List<String> get _sectionKeys => _keysForSection(_currentStepIndex);
+  Future<void> _editCurrentBankField() async {
+    final step = _currentStep;
+    if (step == null) return;
+    var edited = _answers[step.id] ?? '';
+    final value = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(step.title(_lang)),
+        content: TextFormField(
+          initialValue: edited,
+          autofocus: true,
+          onChanged: (value) => edited = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(_lang == 'kn' ? 'ರದ್ದು' : 'Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(edited.trim()),
+            child: Text(_lang == 'kn' ? 'ಉಳಿಸಿ' : 'Save'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || value == null) return;
+    setState(() {
+      _answers[step.id] = value;
+      _syncInputControllerToCurrentStep();
+    });
+  }
+
+  Future<void> _editBankSection() async {
+    final keys = _sectionKeys;
+    final controllers = {
+      for (final key in keys)
+        key: TextEditingController(text: _answers[key] ?? ''),
+    };
+    final values = {for (final key in keys) key: _answers[key] ?? ''};
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, refresh) => AlertDialog(
+          title: Text(_currentStep!.title(_lang)),
+          content: SizedBox(
+            width: 420,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final key in keys)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child:
+                          _activeBankTemplate != null &&
+                              BankGuidedAdapter.fieldOptionsFor(
+                                _activeBankTemplate!,
+                                key,
+                              ).isNotEmpty
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        _lang == 'kn'
+                                            ? BankGuidedAdapter.fieldLabelKn(
+                                                key,
+                                              )
+                                            : BankGuidedAdapter.fieldLabel(key),
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 13.5,
+                                        ),
+                                      ),
+                                    ),
+                                    if ((values[key] ?? '').isNotEmpty)
+                                      TextButton(
+                                        onPressed: () =>
+                                            refresh(() => values[key] = ''),
+                                        child: Text(
+                                          _lang == 'kn'
+                                              ? 'ತೆರವುಗೊಳಿಸಿ'
+                                              : 'Clear',
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  children: [
+                                    for (final option
+                                        in BankGuidedAdapter.fieldOptionsFor(
+                                          _activeBankTemplate!,
+                                          key,
+                                        ))
+                                      ChoiceChip(
+                                        label: Text(option),
+                                        selected: values[key] == option,
+                                        onSelected: (selected) => refresh(
+                                          () => values[key] = selected
+                                              ? option
+                                              : '',
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            )
+                          : TextField(
+                              controller: controllers[key],
+                              decoration: InputDecoration(
+                                labelText: _lang == 'kn'
+                                    ? BankGuidedAdapter.fieldLabelKn(key)
+                                    : BankGuidedAdapter.fieldLabel(key),
+                                hintText:
+                                    key == 'dob' ||
+                                        key == 'field/Application date'
+                                    ? 'DD/MM/YYYY'
+                                    : null,
+                                suffixIcon: IconButton(
+                                  tooltip: _lang == 'kn'
+                                      ? 'ಧ್ವನಿ ನಮೂದು'
+                                      : 'Voice input',
+                                  icon: const Icon(Icons.mic_none_rounded),
+                                  onPressed: () async {
+                                    await VoiceService.instance.startListening(
+                                      language: _lang,
+                                      onListeningState: (_) {},
+                                      onResult: (words) {
+                                        if (!dialogContext.mounted) return;
+                                        controllers[key]!.text = words;
+                                        values[key] = words;
+                                      },
+                                      onError: (message) {
+                                        if (dialogContext.mounted) {
+                                          ScaffoldMessenger.of(
+                                            this.context,
+                                          ).showSnackBar(
+                                            SnackBar(content: Text(message)),
+                                          );
+                                        }
+                                      },
+                                    );
+                                  },
+                                ),
+                              ),
+                              onChanged: (value) => values[key] = value,
+                            ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(_lang == 'kn' ? 'ರದ್ದು' : 'Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(_lang == 'kn' ? 'ಉಳಿಸಿ' : 'Save section'),
+            ),
+          ],
+        ),
+      ),
+    );
+    await VoiceService.instance.stopListening();
+    if (saved == true && mounted) {
+      setState(() {
+        for (final entry in values.entries) {
+          _answers[entry.key] = entry.value.trim();
+        }
+      });
+    }
+    for (final controller in controllers.values) {
+      controller.dispose();
+    }
+  }
+
   Rect get _currentAnimatedRect {
     final step = _currentStep;
     if (step == null) return Rect.zero;
@@ -142,6 +404,10 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
     setState(() {
       _isScanning = true;
       _imageBytes = bytes;
+      _activeBankTemplate = null;
+      _bankStepPages = {};
+      _activeTemplate = null;
+      _answers.clear();
     });
 
     try {
@@ -168,6 +434,45 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
 
       final match = FormMatcher.matchOcrText(recognizedText);
       if (match != null) {
+        if (match.template.id == 'sbi_savings') {
+          setState(() => _isScanning = false);
+          final useReference = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text(
+                _lang == 'kn'
+                    ? 'SBI ಫಾರ್ಮ್ ಗುರುತಿಸಲಾಗಿದೆ'
+                    : 'SBI form detected',
+              ),
+              content: Text(
+                _lang == 'kn'
+                    ? 'ಗುರುತಿಸಲಾದ ಬಾಕ್ಸ್‌ಗಳೊಂದಿಗೆ SBI ಮಾದರಿ ತೆರೆಯಬೇಕೇ? ನಿಮ್ಮ ಸ್ಕ್ಯಾನ್ ಹಾಗೆಯೇ ಉಳಿಯುತ್ತದೆ.'
+                    : 'Open the mapped SBI reference for guided filling, or keep viewing your scan.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text(_lang == 'kn' ? 'ಸ್ಕ್ಯಾನ್ ನೋಡಿ' : 'Keep scan'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text(
+                    _lang == 'kn' ? 'ಮಾದರಿ ತೆರೆಯಿರಿ' : 'Open reference',
+                  ),
+                ),
+              ],
+            ),
+          );
+          if (!mounted) return;
+          if (useReference == true) {
+            final reference = BankFormTemplates.all.firstWhere(
+              (t) => t.folder == 'sbi',
+            );
+            await _loadBankTemplate(reference);
+            if (mounted) setState(() => _isAutoDetected = true);
+            return;
+          }
+        }
         _applyTemplate(match.template, autoDetected: true, resetAnswers: false);
       } else {
         final detectedBank = FormMatcher.detectBankName(recognizedText);
@@ -180,9 +485,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       }
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_tr('scan_error')} $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${_tr('scan_error')} $error')));
       }
     } finally {
       if (mounted) setState(() => _isScanning = false);
@@ -218,7 +523,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
 
   void _syncInputControllerToCurrentStep() {
     final step = _currentStep;
-    final value = step == null ? '' : (_answers[step.id] ?? '');
+    final value = step == null || _isBankSection
+        ? ''
+        : (_answers[step.id] ?? '');
     _inputController.value = TextEditingValue(
       text: value,
       selection: TextSelection.collapsed(offset: value.length),
@@ -245,11 +552,77 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       _syncInputControllerToCurrentStep();
     });
 
+    final stepId = template.steps[clamped].id;
+    final targetPage = _bankStepPages[stepId];
+    if (_activeBankTemplate != null &&
+        targetPage != null &&
+        targetPage != _currentPage) {
+      _switchBankPage(targetPage);
+    }
+
     _boxAnimController.forward(from: 0);
     _autoPanToStep(toRect);
   }
 
+  Future<void> _loadBankTemplate(
+    BankFormTemplate bankTemplate, {
+    int page = 0,
+    Map<String, String> initialAnswers = const {},
+  }) async {
+    final guided = BankGuidedAdapter.toGuidedTemplate(bankTemplate);
+    final data = await rootBundle.load(bankTemplate.imagePath(page));
+    final bytes = data.buffer.asUint8List();
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    final size = Size(
+      frame.image.width.toDouble(),
+      frame.image.height.toDouble(),
+    );
+    frame.image.dispose();
+
+    if (!mounted) return;
+    setState(() {
+      _imageBytes = bytes;
+      _imageSize = size;
+      _activeBankTemplate = bankTemplate;
+      _activeTemplate = guided.template;
+      _bankStepPages = guided.stepPages;
+      _currentPage = page;
+      _isAutoDetected = false;
+      _currentStepIndex = 0;
+      _answers.clear();
+      _answers.addAll(initialAnswers);
+      _boxRectAnimation = null;
+      _syncInputControllerToCurrentStep();
+      _transformController.value = Matrix4.identity();
+    });
+  }
+
+  Future<void> _switchBankPage(int page) async {
+    final bankTemplate = _activeBankTemplate;
+    if (bankTemplate == null) return;
+    final clampedPage = page.clamp(0, bankTemplate.pages - 1);
+    final data = await rootBundle.load(bankTemplate.imagePath(clampedPage));
+    final bytes = data.buffer.asUint8List();
+    final codec = await ui.instantiateImageCodec(bytes);
+    final frame = await codec.getNextFrame();
+    final size = Size(
+      frame.image.width.toDouble(),
+      frame.image.height.toDouble(),
+    );
+    frame.image.dispose();
+
+    if (!mounted) return;
+    setState(() {
+      _imageBytes = bytes;
+      _imageSize = size;
+      _currentPage = clampedPage;
+      _transformController.value = Matrix4.identity();
+    });
+  }
+
   void _saveCurrentInput() {
+    if (_isBankSection) return;
     final step = _currentStep;
     if (step == null) return;
     _answers[step.id] = _inputController.text.trim();
@@ -294,9 +667,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       await _loadImageBytes(bytes, extension: ext);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_tr('scan_error')} $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${_tr('scan_error')} $error')));
       }
     }
   }
@@ -313,9 +686,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       await _loadImageBytes(bytes, extension: ext);
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_tr('scan_error')} $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${_tr('scan_error')} $error')));
       }
     }
   }
@@ -331,9 +704,8 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       await _loadImageBytes(pages.first, extension: 'jpg');
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_tr('scanner_fallback'))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_tr('scanner_fallback'))));
       }
       await _pickWithCamera();
     }
@@ -347,13 +719,13 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
     final isKn = _lang == 'kn';
     final title = detectedBankName != null
         ? (isKn
-            ? '$detectedBankName ಫಾರ್ಮ್ ಪತ್ತೆಯಾಗಿದೆ'
-            : '$detectedBankName Form Detected')
+              ? '$detectedBankName ಫಾರ್ಮ್ ಪತ್ತೆಯಾಗಿದೆ'
+              : '$detectedBankName Form Detected')
         : _tr('unrecognized_title');
     final body = detectedBankName != null
         ? (isKn
-            ? '$detectedBankName ಫಾರ್ಮ್‌ಗೆ ನಿಖರವಾದ ಬಾಕ್ಸ್ ನಕ್ಷೆ ಇನ್ನೂ ಇಲ್ಲ. ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಪಠ್ಯದಿಂದ ಹಂತಗಳನ್ನು ಸ್ವಯಂ ರಚಿಸಬಹುದು ಅಥವಾ ಮಾದರಿ ಆಯ್ಕೆಮಾಡಬಹುದು.'
-            : 'We do not have an exact box layout for $detectedBankName yet, so we did not apply a Canara/SBI layout. You can auto-generate steps from the scanned text or pick a template manually.')
+              ? '$detectedBankName ಫಾರ್ಮ್‌ಗೆ ನಿಖರವಾದ ಬಾಕ್ಸ್ ನಕ್ಷೆ ಇನ್ನೂ ಇಲ್ಲ. ಸ್ಕ್ಯಾನ್ ಮಾಡಿದ ಪಠ್ಯದಿಂದ ಹಂತಗಳನ್ನು ಸ್ವಯಂ ರಚಿಸಬಹುದು ಅಥವಾ ಮಾದರಿ ಆಯ್ಕೆಮಾಡಬಹುದು.'
+              : 'We do not have an exact box layout for $detectedBankName yet, so we did not apply a Canara/SBI layout. You can auto-generate steps from the scanned text or pick a template manually.')
         : _tr('unrecognized_body');
 
     await showDialog<void>(
@@ -395,57 +767,133 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
   }
 
   Future<void> _showTemplatePickerSheet() async {
+    final banks = BankFormTemplates.all.map((t) => t.bank).toSet().toList()
+      ..sort();
+    var selectedBank = _activeBankTemplate?.bank ?? banks.first;
+
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                _tr('pick_template'),
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w800,
-                ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          final bankForms = BankFormTemplates.all
+              .where((t) => t.bank == selectedBank)
+              .toList();
+          return DraggableScrollableSheet(
+            expand: false,
+            initialChildSize: 0.72,
+            minChildSize: 0.45,
+            maxChildSize: 0.92,
+            builder: (_, scrollController) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _lang == 'kn'
+                        ? 'ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಫಾರ್ಮ್ ಆಯ್ಕೆಮಾಡಿ'
+                        : 'Select Official Bank Form',
+                    style: const TextStyle(
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final bank in banks)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(bank),
+                              selected: selectedBank == bank,
+                              onSelected: (_) =>
+                                  setSheetState(() => selectedBank = bank),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Expanded(
+                    child: ListView(
+                      controller: scrollController,
+                      children: [
+                        for (final bt in bankForms)
+                          ListTile(
+                            leading: Icon(
+                              Icons.account_balance_rounded,
+                              color: _activeBankTemplate?.folder == bt.folder
+                                  ? _brandBlue
+                                  : Colors.grey.shade600,
+                            ),
+                            title: Text(
+                              BankGuidedAdapter.serviceTitle(bt.formId),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${bt.pages} ${_lang == 'kn' ? 'ಪುಟಗಳು' : 'page(s)'} • ${bt.slots.length} ${_lang == 'kn' ? 'ಕ್ಷೇತ್ರಗಳು' : 'fields'}',
+                            ),
+                            trailing: _activeBankTemplate?.folder == bt.folder
+                                ? const Icon(
+                                    Icons.check_circle_rounded,
+                                    color: _brandBlue,
+                                  )
+                                : null,
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              _loadBankTemplate(bt);
+                            },
+                          ),
+                        const Divider(),
+                        for (final template in guidedFormTemplates)
+                          ListTile(
+                            leading: Icon(
+                              Icons.description_rounded,
+                              color:
+                                  _activeTemplate?.id == template.id &&
+                                      _activeBankTemplate == null
+                                  ? _brandBlue
+                                  : Colors.grey.shade600,
+                            ),
+                            title: Text(
+                              template.name(_lang),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${template.steps.length} ${_lang == 'kn' ? 'ಹಂತಗಳು' : 'steps'}',
+                            ),
+                            onTap: () {
+                              Navigator.of(ctx).pop();
+                              setState(() {
+                                _activeBankTemplate = null;
+                                _bankStepPages = {};
+                                _currentPage = 0;
+                              });
+                              _applyTemplate(
+                                template,
+                                autoDetected: false,
+                                resetAnswers: false,
+                              );
+                            },
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 10),
-              for (final template in guidedFormTemplates)
-                ListTile(
-                  leading: Icon(
-                    Icons.description_rounded,
-                    color: _activeTemplate?.id == template.id
-                        ? _brandBlue
-                        : Colors.grey.shade600,
-                  ),
-                  title: Text(
-                    template.name(_lang),
-                    style: const TextStyle(fontWeight: FontWeight.w600),
-                  ),
-                  subtitle: Text(
-                    '${template.steps.length} ${_lang == 'kn' ? 'ಹಂತಗಳು' : 'steps'}',
-                  ),
-                  trailing: _activeTemplate?.id == template.id
-                      ? const Icon(Icons.check_circle_rounded,
-                          color: _brandBlue)
-                      : null,
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _applyTemplate(
-                      template,
-                      autoDetected: false,
-                      resetAnswers: false,
-                    );
-                  },
-                ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -460,9 +908,8 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       language: _lang,
       onMissingVoice: (msg) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(msg)),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(msg)));
         }
       },
     );
@@ -492,9 +939,8 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       },
       onError: (err) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(err)),
-          );
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(err)));
         }
       },
     );
@@ -504,6 +950,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
   }
 
   FormCatalogueItem _resolveCatalogueItem(FormTemplate template) {
+    if (_activeBankTemplate != null) {
+      return BankGuidedAdapter.resolveCatalogueItem(_activeBankTemplate!);
+    }
     if (template.catalogueFormTitle != null) {
       for (final item in formCatalogueList) {
         if (item.title == template.catalogueFormTitle) return item;
@@ -537,6 +986,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
   }
 
   Map<String, String> _buildExportAnswers(FormTemplate template) {
+    if (_activeBankTemplate != null) {
+      return _bankExportAnswers(_activeBankTemplate!);
+    }
     final mapped = <String, String>{};
     for (final step in template.steps) {
       final value = (_answers[step.id] ?? '').trim();
@@ -579,16 +1031,25 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
     setState(() => _isExporting = true);
     try {
       final formItem = _resolveCatalogueItem(template);
-      await PdfExportService.sharePdf(
+      final answers = _buildExportAnswers(template);
+      final pdfBytes = await PdfExportService.buildDraftPdf(
         form: formItem,
-        answers: _buildExportAnswers(template),
+        answers: answers,
         language: _lang,
+        selectedBankTemplate: _activeBankTemplate,
+      );
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              FilledPdfPreviewScreen(bytes: pdfBytes, title: formItem.title),
+        ),
       );
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('${_tr('pdf_failed')} $error')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('${_tr('pdf_failed')} $error')));
       }
     } finally {
       if (mounted) setState(() => _isExporting = false);
@@ -648,7 +1109,15 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (_, index) {
                     final step = template.steps[index];
-                    final val = (_answers[step.id] ?? '').trim();
+                    final val = _isBankSection
+                        ? _keysForSection(index)
+                              .where((key) => (_answers[key] ?? '').isNotEmpty)
+                              .map(
+                                (key) =>
+                                    '${BankGuidedAdapter.fieldLabel(key)}: ${_answers[key]}',
+                              )
+                              .join(' · ')
+                        : (_answers[step.id] ?? '').trim();
                     final filled = val.isNotEmpty;
                     return Container(
                       padding: const EdgeInsets.all(12),
@@ -770,8 +1239,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       builder: (context, lang, _) {
         final template = _activeTemplate;
         final totalSteps = template?.steps.length ?? 0;
-        final progress =
-            totalSteps == 0 ? 0.0 : (_currentStepIndex + 1) / totalSteps;
+        final progress = totalSteps == 0
+            ? 0.0
+            : (_currentStepIndex + 1) / totalSteps;
         final pct = (progress * 100).round();
 
         return Scaffold(
@@ -783,9 +1253,7 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
               _buildDetectionBanner(template, totalSteps, progress, pct, lang),
 
               // Middle: Interactive Scanned Form Viewport + CG Overlay
-              Expanded(
-                child: _buildViewport(template, lang),
-              ),
+              Expanded(child: _buildViewport(template, lang)),
 
               // Bottom: Step-by-Step Guidance Card
               if (template != null && _currentStep != null)
@@ -806,11 +1274,7 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
       titleSpacing: 4,
       title: Row(
         children: [
-          const Icon(
-            Icons.description_outlined,
-            color: _brandBlue,
-            size: 22,
-          ),
+          const Icon(Icons.description_outlined, color: _brandBlue, size: 22),
           const SizedBox(width: 6),
           const Text(
             'FormSaathi',
@@ -859,17 +1323,23 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
     int pct,
     String lang,
   ) {
-    final prefix = template == null
+    final prefix = _isBankSection && !_isAutoDetected
+        ? (lang == 'kn' ? 'ಉಲ್ಲೇಖ ಫಾರ್ಮ್ · ' : 'Reference form · ')
+        : template == null
         ? ''
         : template.isFallbackGenerated
-            ? '${_tr('detected_from_scan')}: '
-            : _isAutoDetected
-                ? '${_tr('auto_detected')}: '
-                : '${_tr('manual_template')}: ';
+        ? '${_tr('detected_from_scan')}: '
+        : _isAutoDetected
+        ? '${_tr('auto_detected')}: '
+        : '${_tr('manual_template')}: ';
 
+    final selectedName =
+        widget.selectedServiceTitle == null || _activeBankTemplate == null
+        ? null
+        : '${_activeBankTemplate!.bank} · ${widget.selectedServiceTitle}';
     final statusText = template == null
         ? _tr('no_template_selected')
-        : '$prefix${template.shortName(lang)} • ${GuidedFormStrings.stepProgress(_currentStepIndex, totalSteps, lang)}';
+        : '$prefix${selectedName ?? template.shortName(lang)} • ${GuidedFormStrings.stepProgress(_currentStepIndex, totalSteps, lang)}';
 
     return Material(
       color: const Color(0xFFF6F9FB),
@@ -923,8 +1393,9 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
                         value: progress,
                         minHeight: 6,
                         backgroundColor: _progressTrack,
-                        valueColor:
-                            const AlwaysStoppedAnimation<Color>(_brandBlue),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          _brandBlue,
+                        ),
                       ),
                     ),
                   ),
@@ -984,26 +1455,58 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
                       fit: BoxFit.contain,
                       gaplessPlayback: true,
                     ),
-                    if (template != null && template.steps.isNotEmpty)
-                      IgnorePointer(
-                        child: CustomPaint(
-                          painter: FormOverlayPainter(
-                            steps: template.steps,
-                            currentStepIndex: _currentStepIndex,
-                            animatedActiveRect: _currentAnimatedRect,
-                            imageRect: imageRect,
-                            language: lang,
-                          ),
-                        ),
+                    if (template != null && template.steps.isNotEmpty) ...[
+                      Builder(
+                        builder: (_) {
+                          final visibleSteps = _activeBankTemplate == null
+                              ? template.steps
+                              : template.steps
+                                    .where(
+                                      (s) =>
+                                          (_bankStepPages[s.id] ?? 0) ==
+                                          _currentPage,
+                                    )
+                                    .toList();
+                          final activeId = _currentStep?.id;
+                          final visibleIndex = visibleSteps.indexWhere(
+                            (s) => s.id == activeId,
+                          );
+                          return Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              if (visibleIndex >= 0)
+                                IgnorePointer(
+                                  child: CustomPaint(
+                                    painter: FormOverlayPainter(
+                                      steps: visibleSteps,
+                                      currentStepIndex: visibleIndex < 0
+                                          ? 0
+                                          : visibleIndex,
+                                      animatedActiveRect: visibleIndex < 0
+                                          ? Rect.zero
+                                          : _currentAnimatedRect,
+                                      imageRect: imageRect,
+                                      language: lang,
+                                      showBadge: !_isBankSection,
+                                    ),
+                                  ),
+                                ),
+                              if (_activeBankTemplate != null)
+                                ..._buildLiveSlotValueOverlays(
+                                  _activeBankTemplate!,
+                                  imageRect,
+                                ),
+                              for (final step in visibleSteps)
+                                _buildSectionTapTarget(
+                                  step.normalizedRect,
+                                  imageRect,
+                                  () => _goToStep(template.steps.indexOf(step)),
+                                ),
+                            ],
+                          );
+                        },
                       ),
-                    // Invisible hit targets so tapping any section box jumps to it
-                    if (template != null)
-                      for (var i = 0; i < template.steps.length; i++)
-                        _buildSectionTapTarget(
-                          template.steps[i].normalizedRect,
-                          imageRect,
-                          () => _goToStep(i),
-                        ),
+                    ],
                   ],
                 ),
               ),
@@ -1045,6 +1548,53 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
             ),
           ),
 
+        // Top-left multi-page controls for official bank forms
+        if (_activeBankTemplate != null && _activeBankTemplate!.pages > 1)
+          Positioned(
+            top: 10,
+            left: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.chevron_left_rounded,
+                      color: Colors.white,
+                    ),
+                    onPressed: _currentPage > 0
+                        ? () => _switchBankPage(_currentPage - 1)
+                        : null,
+                  ),
+                  Text(
+                    'Page ${_currentPage + 1}/${_activeBankTemplate!.pages}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.white,
+                    ),
+                    onPressed: _currentPage < _activeBankTemplate!.pages - 1
+                        ? () => _switchBankPage(_currentPage + 1)
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ),
+
         // Top-right compact viewport actions (Rescan + Reset Zoom)
         Positioned(
           top: 10,
@@ -1068,6 +1618,27 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
             ],
           ),
         ),
+
+        if (_activeBankTemplate != null && !_isScanning)
+          Positioned(
+            top: 10,
+            right: 60,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFFE0F7FA),
+                foregroundColor: const Color(0xFF0E7490),
+                minimumSize: const Size(0, 36),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              onPressed: _isBankSection
+                  ? _editBankSection
+                  : _editCurrentBankField,
+              icon: const Icon(Icons.edit_rounded, size: 16),
+              label: Text(
+                _lang == 'kn' ? 'ಇಲ್ಲಿ ಭರ್ತಿ ಮಾಡಿ' : 'Fill this section',
+              ),
+            ),
+          ),
 
         // Subtle interaction tip pill at bottom-left of viewport
         if (template != null && !_isScanning)
@@ -1094,6 +1665,56 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
           ),
       ],
     );
+  }
+
+  List<Widget> _buildLiveSlotValueOverlays(
+    BankFormTemplate bankTemplate,
+    Rect imageRect,
+  ) {
+    final exportAnswers = _bankExportAnswers(bankTemplate);
+    final widgets = <Widget>[];
+    for (final slot in bankTemplate.slots) {
+      if (slot.page != _currentPage) continue;
+      final value = bankTemplate.valueFor(slot.key, exportAnswers).trim();
+      if (value.isEmpty) continue;
+      final norm = Rect.fromLTWH(
+        (slot.x / bankTemplate.imageWidth).clamp(0.0, 0.98),
+        (slot.y / bankTemplate.imageHeight).clamp(0.0, 0.98),
+        (slot.width / bankTemplate.imageWidth).clamp(0.02, 1.0),
+        (slot.height / bankTemplate.imageHeight).clamp(0.015, 1.0),
+      );
+      final rect = FormMatcher.denormalizeRect(norm, imageRect);
+      widgets.add(
+        Positioned(
+          left: slot.isMark ? rect.left : rect.left + 2,
+          top: slot.isMark ? rect.top : rect.top + 1,
+          width: slot.isMark
+              ? rect.width.clamp(10.0, imageRect.width)
+              : (rect.width - 4).clamp(10.0, imageRect.width),
+          height: rect.height,
+          child: IgnorePointer(
+            child: Align(
+              alignment: slot.isMark ? Alignment.center : Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: slot.isMark
+                    ? Alignment.center
+                    : Alignment.centerLeft,
+                child: Text(
+                  slot.isMark ? '✓' : value,
+                  style: TextStyle(
+                    color: const Color(0xFF0B3B66),
+                    fontSize: slot.isMark ? 14 : 12,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+    return widgets;
   }
 
   Widget _buildSectionTapTarget(
@@ -1178,6 +1799,26 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
                   onPressed: _scanWithDocumentScanner,
                   icon: const Icon(Icons.document_scanner_rounded),
                   label: Text(_tr('enhanced_scan')),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _brandBlue,
+                    minimumSize: const Size.fromHeight(48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  onPressed: _showTemplatePickerSheet,
+                  icon: const Icon(Icons.account_balance_rounded),
+                  label: Text(
+                    lang == 'kn'
+                        ? 'ಅಧಿಕೃತ ಬ್ಯಾಂಕ್ ಫಾರ್ಮ್ ಆಯ್ಕೆಮಾಡಿ'
+                        : 'Choose Official Bank Form',
+                  ),
                 ),
               ),
               const SizedBox(height: 10),
@@ -1396,75 +2037,99 @@ class _GuidedFormScanScreenState extends State<GuidedFormScanScreen>
               const SizedBox(height: 6),
 
               // Light example chip
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _cyanTint,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFF22D3EE).withValues(alpha: 0.45),
+              if (step.example(lang).isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                  ),
-                  child: Text(
-                    '${_tr('example')}: ${step.example(lang)}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: Color(0xFF0E7490),
+                    decoration: BoxDecoration(
+                      color: _cyanTint,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: const Color(0xFF22D3EE).withValues(alpha: 0.45),
+                      ),
+                    ),
+                    child: Text(
+                      '${_tr('example')}: ${step.example(lang)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: Color(0xFF0E7490),
+                      ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(height: 10),
 
               // Input field + Voice Mic button
-              TextField(
-                controller: _inputController,
-                keyboardType: step.keyboardType,
-                onChanged: (val) => _answers[step.id] = val.trim(),
-                decoration: InputDecoration(
-                  isDense: true,
-                  hintText: step.placeholder(lang),
-                  hintStyle: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF94A3B8),
+              if (_isBankSection)
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
                   ),
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 11,
+                  onPressed: _editBankSection,
+                  icon: const Icon(Icons.edit_rounded),
+                  label: Text(
+                    _sectionKeys.any((key) => (_answers[key] ?? '').isNotEmpty)
+                        ? (_lang == 'kn'
+                              ? 'ವಿವರಗಳನ್ನು ತಿದ್ದಿ'
+                              : 'Edit section details')
+                        : (_lang == 'kn'
+                              ? 'ವಿವರಗಳನ್ನು ನಮೂದಿಸಿ'
+                              : 'Enter section details'),
                   ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: _brandBlue, width: 1.6),
-                  ),
-                  suffixIcon: IconButton(
-                    tooltip: _isListening
-                        ? _tr('listening')
-                        : _tr('voice_input'),
-                    onPressed: _toggleVoiceInput,
-                    icon: Icon(
-                      _isListening ? Icons.mic_rounded : Icons.mic_none_rounded,
-                      color: _isListening ? Colors.red.shade600 : _brandBlue,
-                      size: 20,
+                )
+              else
+                TextField(
+                  controller: _inputController,
+                  keyboardType: step.keyboardType,
+                  onChanged: (val) => _answers[step.id] = val.trim(),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    hintText: step.placeholder(lang),
+                    hintStyle: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF94A3B8),
+                    ),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 11,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(color: Color(0xFFCBD5E1)),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: const BorderSide(
+                        color: _brandBlue,
+                        width: 1.6,
+                      ),
+                    ),
+                    suffixIcon: IconButton(
+                      tooltip: _isListening
+                          ? _tr('listening')
+                          : _tr('voice_input'),
+                      onPressed: _toggleVoiceInput,
+                      icon: Icon(
+                        _isListening
+                            ? Icons.mic_rounded
+                            : Icons.mic_none_rounded,
+                        color: _isListening ? Colors.red.shade600 : _brandBlue,
+                        size: 20,
+                      ),
                     ),
                   ),
                 ),
-              ),
               const SizedBox(height: 12),
 
               // Bottom action bar: Previous | NEXT → / Finish & Save

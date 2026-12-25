@@ -20,6 +20,32 @@ class PublishedBankForm {
   String get asset => assetPath ?? 'assets/bank_forms/originals/$file.pdf';
 }
 
+String _normalizePublishedBank(String raw) {
+  final lower = raw.trim().toLowerCase();
+  return switch (lower) {
+    'sbi' || 'state bank of india' => 'state bank of india',
+    'union bank' || 'union bank of india' => 'union bank of india',
+    _ => lower,
+  };
+}
+
+/// Find the published document for the selected institution and service.
+List<PublishedBankForm> publishedFormsFor(String serviceId, String bankAndBranch) {
+  final bank = RegExp(r'^Bank:\s*(.+)$', caseSensitive: false, multiLine: true)
+      .firstMatch(bankAndBranch)
+      ?.group(1)
+      ?.trim();
+  if (bank == null || bank.isEmpty) return const [];
+  final normalized = _normalizePublishedBank(bank);
+  return publishedBankForms
+      .where(
+        (form) =>
+            _normalizePublishedBank(form.bank) == normalized &&
+            form.supports(serviceId),
+      )
+      .toList();
+}
+
 const publishedBankForms = <PublishedBankForm>[
   // HDFC Bank forms from its official personal forms centre.
   PublishedBankForm(
@@ -114,9 +140,9 @@ const publishedBankForms = <PublishedBankForm>[
     title: 'Account/deposit nomination form',
   ),
   PublishedBankForm(
-    'ICICI Bank', 'apply_credit_card', 'icici_account_application_kn',
+    'ICICI Bank', 'request_supplementary_credit_card_kn', 'icici_account_application_kn',
     'https://www.icici.bank.in/content/dam/icicibank/india/managed-assets/revamp-page-images/docs/pdf/application-form/common-and-emeradle-app-form-kannada.pdf',
-    title: 'Credit card application (Kannada)',
+    title: 'Credit card application and supplementary card request (Kannada)',
   ),
   PublishedBankForm(
     'ICICI Bank', 'replace_credit_card', 'icici_credit_replace',

@@ -33,10 +33,14 @@ class BankBranchPickerDialog extends StatefulWidget {
 class _BankBranchPickerDialogState extends State<BankBranchPickerDialog> {
   final _searchController = TextEditingController();
   String _query = '';
+  String? _cachedQuery;
+  List<BankBranchOption> _cachedResults = const [];
+  late final List<String> _popularBanks;
 
   @override
   void initState() {
     super.initState();
+    _popularBanks = _quickBankNames();
     // If the user is changing a previously selected branch, reopen the list
     // around that IFSC instead of showing an empty search.
     final existingIfsc = RegExp(
@@ -65,11 +69,15 @@ class _BankBranchPickerDialogState extends State<BankBranchPickerDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = BankLookupService.searchBranches(
-      widget.branches,
-      query: _query,
-    );
-    final quickBankNames = _quickBankNames();
+    if (_cachedQuery != _query) {
+      _cachedQuery = _query;
+      _cachedResults = BankLookupService.searchBranches(
+        widget.branches,
+        query: _query,
+      );
+    }
+    final filtered = _cachedResults;
+    final quickBankNames = _popularBanks;
     final availableHeight = MediaQuery.sizeOf(context).height * 0.88;
 
     return Container(

@@ -3,6 +3,8 @@ import 'dart:ui';
 import 'form_catalogue_model.dart';
 
 part 'additional_bank_form_templates.dart';
+part 'expanded_bank_form_templates.dart';
+part 'scanned_bank_form_templates.dart';
 
 /// A position on a bank's published form, in source image coordinates.
 class BankFormSlot {
@@ -43,15 +45,19 @@ class BankFormTemplate {
     this.firstPage = 1,
     this.padPages = false,
     this.formId = 'bank_savings_account',
+    this.alsoFor = const [],
     this.sourcePages = const [],
     required this.slots,
   });
   final String bank, folder, sourceUrl, formId;
+  final List<String> alsoFor;
   final int pages, firstPage;
   final double imageWidth, imageHeight;
   final bool padPages;
   final List<int> sourcePages;
   final List<BankFormSlot> slots;
+
+  bool supports(String id) => formId == id || alsoFor.contains(id);
 
   String imagePath(int page) {
     final number = (sourcePages.isEmpty ? page + firstPage : sourcePages[page])
@@ -173,6 +179,11 @@ class BankFormTemplate {
                   answer('Proceeds destination') != 'Other bank'))) {
         return '';
       }
+      if (label == 'PAN card number' &&
+          answer('Deposit amount (INR)').isNotEmpty &&
+          templateDepositBelowPanThreshold(answers)) {
+        return '';
+      }
       if (label == 'Settlement account holder name' ||
           label == 'Settlement account type' ||
           label == 'Settlement branch/city') {
@@ -181,10 +192,6 @@ class BankFormTemplate {
       if (label == 'IDFC settlement account number' ||
           label == 'Settlement city') {
         if (mode != 'Transfer to IDFC FIRST Bank') return '';
-      }
-      if (label == 'PAN card number' &&
-          templateDepositBelowPanThreshold(answers)) {
-        return '';
       }
       if ([
             'Settlement bank name',
@@ -203,7 +210,19 @@ class BankFormTemplate {
           mode != 'Transfer to Axis Bank') {
         return '';
       }
-      return answer(label);
+      final direct = answer(label);
+      if (direct.isNotEmpty) return direct;
+      if (label == 'Applicant full name') {
+        for (final alt in [
+          'Full name',
+          'Account holder name',
+          'Your full name',
+          'Cardholder full name',
+        ]) {
+          if (answer(alt).isNotEmpty) return answer(alt);
+        }
+      }
+      return '';
     }
     if (key.startsWith('check/')) {
       final parts = key.substring(6).split('=');
@@ -253,12 +272,26 @@ class BankFormTemplate {
     }
     if (key == 'bank') return branchPart('Bank');
     if (key == 'ifsc') return branchPart('IFSC');
-    if (key == 'holder') return answer('Account holder name');
+    if (key == 'holder') {
+      for (final label in [
+        'Account holder name',
+        'Full name',
+        'Applicant full name',
+        'Your full name',
+      ]) {
+        if (answer(label).isNotEmpty) return answer(label);
+      }
+      return '';
+    }
     if (key == 'acct') {
       for (final label in [
         'Account number',
         'Account number to close',
         'Your account number',
+        'Debit account number',
+        'Deposit number',
+        'Loan account number',
+        'Closed account number',
       ]) {
         if (answer(label).isNotEmpty) return answer(label);
       }
@@ -271,9 +304,19 @@ class BankFormTemplate {
     }
     switch (key) {
       case 'branch':
-        return branchPart('Branch');
+        return branchPart('Branch').isNotEmpty
+            ? branchPart('Branch')
+            : answer('Branch name');
       case 'name':
-        return name;
+        if (name.isNotEmpty) return name;
+        for (final alt in [
+          'Applicant full name',
+          'Account holder name',
+          'Your full name',
+        ]) {
+          if (answer(alt).isNotEmpty) return answer(alt);
+        }
+        return '';
       case 'first':
         return answer('First name on bank form');
       case 'middle':
@@ -283,11 +326,26 @@ class BankFormTemplate {
       case 'dob':
         return answer('Date of birth').replaceAll(RegExp(r'[/\-]'), '');
       case 'mobile':
-        return answer('Mobile number');
+        for (final alt in [
+          'Mobile number',
+          'New mobile number',
+          'Depositor contact number',
+        ]) {
+          if (answer(alt).isNotEmpty) return answer(alt);
+        }
+        return '';
       case 'email':
         return answer('Email address');
       case 'address':
-        return answer('Current address');
+        for (final alt in [
+          'Current address',
+          'New residential address',
+          'Residential address',
+          'Business address',
+        ]) {
+          if (answer(alt).isNotEmpty) return answer(alt);
+        }
+        return '';
       case 'pin':
         return answer('PIN code');
       case 'pan':
@@ -524,6 +582,8 @@ class BankFormTemplates {
   static const all = <BankFormTemplate>[
     ...bobRequestTemplates,
     ...additionalBankFormTemplates,
+    ...expandedBankFormTemplates,
+    ...scannedBankFormTemplates,
     BankFormTemplate(
       bank: 'IDFC FIRST Bank',
       formId: 'deposit_cash',
@@ -863,6 +923,8 @@ class BankFormTemplates {
       sourceUrl: 'https://sbi.co.in/documents/16012/1557541/121120-Account%2BOpening%2BForm%2Bfor%2BIndividuals.pdf/',
       slots: [
         BankFormSlot(0, 'branch', 114, 190, 384, 21),
+        BankFormSlot(0, 'field/Branch code', 592, 190, 128, 21),
+        BankFormSlot(0, 'field/Application date', 738, 149, 170, 21),
         BankFormSlot(0, 'regular', 114, 307, 22, 22),
         BankFormSlot(0, 'name', 118, 373, 829, 22),
         BankFormSlot(0, 'dob', 118, 463, 172, 21),
@@ -980,6 +1042,18 @@ class BankFormTemplates {
     ),
   ];
 
+  static String _normalizeBankName(String raw) {
+    final lower = raw.trim().toLowerCase();
+    return switch (lower) {
+      'sbi' || 'state bank of india' => 'state bank of india',
+      'bob' || 'bank of baroda' => 'bank of baroda',
+      'pnb' || 'punjab national bank' => 'punjab national bank',
+      'bom' || 'bank of maharashtra' => 'bank of maharashtra',
+      'union bank' || 'union bank of india' => 'union bank of india',
+      _ => lower,
+    };
+  }
+
   static BankFormTemplate? resolve(
     FormCatalogueItem form,
     Map<String, String> answers,
@@ -990,14 +1064,28 @@ class BankFormTemplates {
       caseSensitive: false,
       multiLine: true,
     ).firstMatch(value);
-    final bank = (match?.group(1) ?? '').trim().toLowerCase();
+    final rawBank = (match?.group(1) ?? answers['Select Bank'] ?? '').trim();
+    final bank = _normalizeBankName(rawBank);
+    if (bank.isEmpty) return null;
+
+    if (bank == 'idfc first bank' &&
+        form.id == 'open_fixed_deposit' &&
+        answers['IDFC deposit customer type'] == 'New to bank') {
+      for (final template in all) {
+        if (template.folder == 'idfc_fd_new') return template;
+      }
+    }
+
+    // Prefer exact formId matches over generic `alsoFor` multi-service forms.
     for (final template in all) {
-      if (template.formId == form.id && template.bank.toLowerCase() == bank) {
-        if (template.bank == 'IDFC FIRST Bank' &&
-            form.id == 'open_fixed_deposit' &&
-            answers['IDFC deposit customer type'] == 'New to bank') {
-          return null;
-        }
+      if (template.formId == form.id &&
+          _normalizeBankName(template.bank) == bank) {
+        return template;
+      }
+    }
+    for (final template in all) {
+      if (template.alsoFor.contains(form.id) &&
+          _normalizeBankName(template.bank) == bank) {
         return template;
       }
     }

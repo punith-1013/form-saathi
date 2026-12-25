@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/form_catalogue_data.dart';
+import '../data/published_bank_forms.dart';
 import '../models/form_catalogue_model.dart';
 import '../models/form_preview_layout.dart';
 import '../models/bank_form_template.dart';
 import 'bank_source_form_preview.dart';
+import 'bank_reference_fill_screen.dart';
 
 /// The filled form shown before export. Each field opens the guided editor.
 class FilledFormPreview extends StatelessWidget {
@@ -46,6 +48,10 @@ class FilledFormPreview extends StatelessWidget {
         ? Colors.black
         : accentColor.withValues(alpha: 0.45);
     final sections = formPreviewSections(form);
+    final references = publishedFormsFor(
+      form.id,
+      answers['Bank and branch'] ?? '',
+    );
     return Container(
       decoration: BoxDecoration(
         color: surfaceColor,
@@ -101,6 +107,19 @@ class FilledFormPreview extends StatelessWidget {
                       fontSize: 12 * textScale,
                     ),
                   ),
+                  for (final reference in references)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.picture_as_pdf_rounded),
+                      label: Text('${t('Place answers on bank form')}: ${reference.title}'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => BankReferenceFillScreen(
+                            form: reference,
+                            answers: answers,
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ],
             ),

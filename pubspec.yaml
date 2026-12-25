@@ -75,51 +75,92 @@ flutter:
     - assets/tessdata/kan.traineddata
     - assets/karnataka_bank_branches.json
     - assets/fonts/NotoSansKannada.ttf
+    - assets/fonts/OFL-NotoSansKannada.txt
     - assets/bank_forms/
     - assets/bank_forms/originals/
     - assets/bank_forms/pages/
     - assets/bank_forms/pages/axis/
     - assets/bank_forms/pages/axis_closure/
+    - assets/bank_forms/pages/axis_debit/
+    - assets/bank_forms/pages/axis_fd/
+    - assets/bank_forms/pages/axis_fd_close/
+    - assets/bank_forms/pages/axis_nomination/
+    - assets/bank_forms/pages/axis_request/
+    - assets/bank_forms/pages/axis_standing/
+    - assets/bank_forms/pages/axis_transfer/
     - assets/bank_forms/pages/bob/
+    - assets/bank_forms/pages/bob_corporate/
+    - assets/bank_forms/pages/bob_credit/
     - assets/bank_forms/pages/bob_debit/
+    - assets/bank_forms/pages/bob_home/
     - assets/bank_forms/pages/bob_nach/
     - assets/bank_forms/pages/bob_neft/
     - assets/bank_forms/pages/bob_request/
     - assets/bank_forms/pages/bom/
+    - assets/bank_forms/pages/bom_request/
     - assets/bank_forms/pages/canara/
+    - assets/bank_forms/pages/canara_business/
+    - assets/bank_forms/pages/canara_deposit/
+    - assets/bank_forms/pages/canara_withdraw/
+    - assets/bank_forms/pages/canara_fd/
+    - assets/bank_forms/pages/canara_home/
+    - assets/bank_forms/pages/canara_loan/
+    - assets/bank_forms/pages/canara_locker/
     - assets/bank_forms/pages/canara_nomination/
+    - assets/bank_forms/pages/canara_request/
+    - assets/bank_forms/pages/hdfc_account_close/
+    - assets/bank_forms/pages/hdfc_account_open/
+    - assets/bank_forms/pages/hdfc_billpay_si/
+    - assets/bank_forms/pages/hdfc_debit_block/
+    - assets/bank_forms/pages/hdfc_deposit_kn/
+    - assets/bank_forms/pages/hdfc_education_loan/
+    - assets/bank_forms/pages/hdfc_fd_slip/
+    - assets/bank_forms/pages/hdfc_locker/
+    - assets/bank_forms/pages/hdfc_neft_rtgs/
+    - assets/bank_forms/pages/hdfc_nomination/
+    - assets/bank_forms/pages/hdfc_personal_loan/
+    - assets/bank_forms/pages/icici_account_application_kn/
+    - assets/bank_forms/pages/icici_account_close_refund/
+    - assets/bank_forms/pages/icici_cash_deposit_kn/
+    - assets/bank_forms/pages/icici_complaint/
+    - assets/bank_forms/pages/icici_credit_auto_debit/
+    - assets/bank_forms/pages/icici_credit_replace/
+    - assets/bank_forms/pages/icici_credit_supplementary/
+    - assets/bank_forms/pages/icici_customer_update/
+    - assets/bank_forms/pages/icici_dormant/
+    - assets/bank_forms/pages/icici_home_loan/
+    - assets/bank_forms/pages/icici_neft_kn/
+    - assets/bank_forms/pages/icici_nomination/
+    - assets/bank_forms/pages/icici_personal_loan/
+    - assets/bank_forms/pages/icici_withdraw_kn/
+    - assets/bank_forms/pages/idfc_business/
     - assets/bank_forms/pages/idfc_close/
     - assets/bank_forms/pages/idfc_deposit/
     - assets/bank_forms/pages/idfc_fd/
+    - assets/bank_forms/pages/idfc_fd_new/
     - assets/bank_forms/pages/idfc_liquidation/
+    - assets/bank_forms/pages/idfc_locker/
     - assets/bank_forms/pages/idfc_standing/
     - assets/bank_forms/pages/idfc_stop/
     - assets/bank_forms/pages/idfc_transfer/
     - assets/bank_forms/pages/idfc_withdraw/
     - assets/bank_forms/pages/pnb/
+    - assets/bank_forms/pages/pnb_debit/
+    - assets/bank_forms/pages/pnb_fd/
+    - assets/bank_forms/pages/pnb_home/
+    - assets/bank_forms/pages/pnb_nomination/
+    - assets/bank_forms/pages/pnb_request/
     - assets/bank_forms/pages/sbi/
-    - assets/fonts/OFL-NotoSansKannada.txt
-    - assets/bank_forms/pages/bob/
-    - assets/bank_forms/pages/sbi/
-    - assets/bank_forms/pages/axis/
-    - assets/bank_forms/pages/pnb/
-    - assets/bank_forms/pages/bom/
-    - assets/bank_forms/pages/canara/
-    - assets/bank_forms/pages/bob_neft/
-    - assets/bank_forms/pages/bob_request/
-    - assets/bank_forms/pages/bob_debit/
-    - assets/bank_forms/pages/axis_closure/
-    - assets/bank_forms/pages/idfc_deposit/
-    - assets/bank_forms/pages/idfc_withdraw/
-    - assets/bank_forms/pages/idfc_transfer/
-    - assets/bank_forms/pages/idfc_stop/
-    - assets/bank_forms/pages/idfc_standing/
-    - assets/bank_forms/pages/idfc_close/
-    - assets/bank_forms/pages/idfc_fd/
-    - assets/bank_forms/pages/idfc_liquidation/
-    - assets/bank_forms/pages/canara_nomination/
-    - assets/bank_forms/pages/bob_nach/
-    - assets/bank_forms/originals/
+    - assets/bank_forms/pages/sbi_request/
+    - assets/bank_forms/pages/union_account_kn/
+    - assets/bank_forms/pages/union_debit/
+    - assets/bank_forms/pages/union_deposit_kn/
+    - assets/bank_forms/pages/union_education_loan_kn/
+    - assets/bank_forms/pages/union_home_loan_kn/
+    - assets/bank_forms/pages/union_locker_kn/
+    - assets/bank_forms/pages/union_personal_loan_kn/
+    - assets/bank_forms/pages/union_service_req_kn/
+    - assets/bank_forms/pages/union_vehicle_loan_kn/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

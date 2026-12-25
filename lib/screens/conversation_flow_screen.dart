@@ -19,6 +19,8 @@ import '../src/document_scanner_stub.dart'
     as document_scanner;
 import 'bank_branch_picker_dialog.dart';
 import 'draft_review_screen.dart';
+import 'guided_form_scan_screen.dart';
+import 'guided_service_draft_screen.dart';
 
 /// Interactive conversational question-by-question flow screen with TTS/STT, OCR,
 /// deterministic validation, and safety guardrails.
@@ -758,6 +760,42 @@ class _ConversationFlowScreenState extends State<ConversationFlowScreen> {
     // Record answer
     final answeredLabel = _currentField.label;
     _answers[answeredLabel] = _inputController.text.trim();
+    if (isNext &&
+        !widget.form.isPublicService &&
+        answeredLabel == _bankAndBranchLabel) {
+      final template = BankFormTemplates.resolve(widget.form, _answers);
+      if (template != null) {
+        final rawBankBranch = _answers[_bankAndBranchLabel] ?? '';
+        final branch =
+            RegExp(r'^Branch:\s*(.+)$', multiLine: true, caseSensitive: false)
+                .firstMatch(rawBankBranch)
+                ?.group(1)
+                ?.trim() ??
+            '';
+        Navigator.of(context).pushReplacement(
+          MaterialPageRoute<void>(
+            builder: (_) => GuidedFormScanScreen(
+              initialBankTemplate: template,
+              selectedServiceTitle: widget.form.title,
+              initialBankAnswers: {
+                if (branch.isNotEmpty) 'branch': branch,
+                if (rawBankBranch.trim().isNotEmpty)
+                  'Bank and branch': rawBankBranch.trim(),
+              },
+            ),
+          ),
+        );
+        return;
+      }
+      final branch = _answers[_bankAndBranchLabel] ?? '';
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute<void>(
+          builder: (_) =>
+              GuidedServiceDraftScreen(form: widget.form, branch: branch),
+        ),
+      );
+      return;
+    }
     setState(() {
       _currentError = null;
       if ((answeredLabel == _bankAndBranchLabel ||

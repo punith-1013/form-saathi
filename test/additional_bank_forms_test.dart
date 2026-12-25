@@ -69,12 +69,11 @@ void main() {
     final form = formCatalogueList.firstWhere(
       (f) => f.id == 'open_fixed_deposit',
     );
-    expect(
-      BankFormTemplates.resolve(form, {
-        'Bank and branch': 'Bank: IDFC FIRST Bank\nBranch: Bengaluru',
-        'IDFC deposit customer type': 'New to bank',
-      }),
-      isNull,
-    );
+    final resolved = BankFormTemplates.resolve(form, {
+      'Bank and branch': 'Bank: IDFC FIRST Bank\nBranch: Bengaluru',
+      'IDFC deposit customer type': 'New to bank',
+    });
+    expect(resolved?.folder, isNot('idfc_fd'));
+    expect(resolved?.folder, 'idfc_fd_new');
   });
 }

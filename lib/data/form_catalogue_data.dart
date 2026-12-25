@@ -1436,6 +1436,18 @@ final List<FormCatalogueItem> formCatalogueList = <FormCatalogueItem>[
   ),
 
   FormCatalogueItem(
+    id: 'request_supplementary_credit_card_kn',
+    title: 'Request a supplementary credit card (Kannada)',
+    category: 'Banking',
+    summary: 'Prepare the Kannada supplementary card request for an existing cardholder.',
+    icon: Icons.credit_card_rounded,
+    officialSourceUrl: '',
+    lastCheckedDate: 'December 2026',
+    fields: [],
+    documents: [commonIdentity],
+  ),
+
+  FormCatalogueItem(
     id: 'request_cheque_book',
     title: 'Request a cheque book',
     category: 'Banking',

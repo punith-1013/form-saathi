@@ -151,6 +151,91 @@ List<FormFieldItem> bankTemplateQuestions(
         validation: FormValidationType.numberOnly,
       );
     }
+    if (keys.contains('field/Aadhaar number')) {
+      question(
+        'Aadhaar number',
+        'Enter your 12-digit Aadhaar number.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.aadhaar,
+        optional: true,
+      );
+    }
+    if (keys.contains('field/Beneficiary full name')) {
+      question(
+        'Beneficiary full name',
+        'Enter the full name of the person receiving the transfer.',
+      );
+    }
+    if (keys.contains('field/Beneficiary account number')) {
+      question(
+        'Beneficiary account number',
+        'Enter the recipient’s bank account number.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.numberOnly,
+      );
+    }
+    if (keys.contains('field/Confirm beneficiary account number')) {
+      question(
+        'Confirm beneficiary account number',
+        'Re-enter the recipient’s bank account number to confirm.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.numberOnly,
+      );
+    }
+    if (keys.contains('field/Cheque number')) {
+      question(
+        'Cheque number',
+        'Enter the 6-digit cheque number if paying or requesting by cheque.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.numberOnly,
+        optional: true,
+      );
+    }
+    if (keys.contains('field/Deposit amount (INR)')) {
+      question(
+        'Deposit amount (INR)',
+        'Enter the deposit amount in rupees.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.numberOnly,
+      );
+    }
+    if (keys.contains('field/Transfer amount (INR)')) {
+      question(
+        'Transfer amount (INR)',
+        'Enter the transfer amount in rupees.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.numberOnly,
+      );
+    }
+    if (keys.contains('field/Transfer purpose or remarks')) {
+      question(
+        'Transfer purpose or remarks',
+        'Enter a short purpose or remark for the transfer.',
+        optional: true,
+      );
+    }
+    if (keys.contains('field/Requested loan amount (INR)')) {
+      question(
+        'Requested loan amount (INR)',
+        'Enter the loan or facility amount requested in rupees.',
+        keyboard: TextInputType.number,
+        validation: FormValidationType.numberOnly,
+      );
+    }
+    if (keys.contains('field/Reason for closure')) {
+      question(
+        'Reason for closure',
+        'Enter the reason for closing or modifying the account.',
+        optional: true,
+      );
+    }
+    if (keys.contains('field/Locker size')) {
+      question(
+        'Locker size',
+        'Choose the requested locker size.',
+        options: ['Small', 'Medium', 'Large', 'Extra Large'],
+      );
+    }
     if (keys.contains('check/Debit type=Fixed amount')) {
       question(
         'Debit type',
@@ -397,6 +482,48 @@ List<FormFieldItem> bankTemplateQuestions(
           ),
         );
       }
+    }
+    // Scanned forms can contain additional fields unique to a bank.
+    for (final key in keys.where((key) => key.startsWith('field/'))) {
+      final label = key.substring(6);
+      if (label == 'PAN card number' &&
+          keys.contains('check/Account type=Savings') &&
+          BankFormTemplate.templateDepositBelowPanThreshold(answers)) {
+        continue;
+      }
+      if (answers['Nomination action'] == 'Cancel' &&
+          (label.startsWith('Nominee ') ||
+              label.startsWith('Guardian ') ||
+              label == 'Nomination share (%)')) {
+        continue;
+      }
+      if ([
+            'Settlement bank name',
+            'Settlement IFSC code',
+            'Settlement account number',
+            'Confirm settlement account number',
+            'Settlement account holder name',
+            'Settlement account type',
+            'Settlement branch/city',
+          ].contains(label) &&
+          mode != 'Transfer to another bank' &&
+          !mode.startsWith('Transfer to another bank account')) {
+        continue;
+      }
+      if (label == 'Axis settlement account number' &&
+          mode != 'Transfer to Axis Bank') {
+        continue;
+      }
+      if (label.startsWith('Guardian ') &&
+          (int.tryParse(answers['Nominee age'] ?? '') ?? 18) >= 18) {
+        continue;
+      }
+      if (result.any((field) => field.label == label)) continue;
+      question(
+        label,
+        'Enter the value requested in this field on the bank form.',
+        optional: true,
+      );
     }
     return result;
   }

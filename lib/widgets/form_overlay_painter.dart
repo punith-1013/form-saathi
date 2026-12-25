@@ -22,6 +22,7 @@ class FormOverlayPainter extends CustomPainter {
     required this.animatedActiveRect,
     required this.imageRect,
     required this.language,
+    this.showBadge = true,
   });
 
   final List<FormSectionStep> steps;
@@ -33,6 +34,7 @@ class FormOverlayPainter extends CustomPainter {
   /// Exact `BoxFit.contain` display rect of the scanned image.
   final Rect imageRect;
   final String language;
+  final bool showBadge;
 
   static const Color _activeCyan = Color(0xFF22D3EE);
   static const Color _activeDeepTeal = Color(0xFF0E7490);
@@ -83,7 +85,7 @@ class FormOverlayPainter extends CustomPainter {
     _drawActiveStep(canvas, activeScreenRect, activeRRect);
 
     // 5. Floating pill badge above the active box.
-    _drawFloatingBadge(canvas, activeScreenRect, size);
+    if (showBadge) _drawFloatingBadge(canvas, activeScreenRect, size);
   }
 
   void _drawFrameCornerMarks(Canvas canvas, Rect rect) {
@@ -325,10 +327,7 @@ class FormOverlayPainter extends CustomPainter {
       Paint()..color = const Color(0xFFF59E0B),
     );
 
-    textPainter.paint(
-      canvas,
-      Offset(left + hPad + iconSpace, top + vPad),
-    );
+    textPainter.paint(canvas, Offset(left + hPad + iconSpace, top + vPad));
   }
 
   @override
@@ -337,6 +336,7 @@ class FormOverlayPainter extends CustomPainter {
         oldDelegate.animatedActiveRect != animatedActiveRect ||
         oldDelegate.imageRect != imageRect ||
         oldDelegate.language != language ||
+        oldDelegate.showBadge != showBadge ||
         oldDelegate.steps != steps;
   }
 }

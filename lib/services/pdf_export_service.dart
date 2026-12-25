@@ -33,10 +33,12 @@ class PdfExportService {
     required FormCatalogueItem form,
     required Map<String, String> answers,
     required String language,
+    BankFormTemplate? selectedBankTemplate,
   }) async {
     final pdf = pw.Document();
     final customFont = await _loadFont();
-    final bankTemplate = BankFormTemplates.resolve(form, answers);
+    final bankTemplate =
+        selectedBankTemplate ?? BankFormTemplates.resolve(form, answers);
     if (bankTemplate != null) {
       return _buildBankSourcePdf(bankTemplate, form, answers, customFont);
     }
